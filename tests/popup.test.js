@@ -1202,6 +1202,30 @@ test("completion checkbox follows the selected cutoff", () => {
   assert.equal(vm.runInContext("elements.completeCutoffCheckbox.disabled", context), false);
 });
 
+test("active cutoff selector remains blank until the user selects a cutoff", () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.clientEmployees = [{ name: "Jordan Lee", department: "Engineering" }];
+    database.cutoffCycles = [{
+      id: "cutoff-a", name: "February", startDate: "2026-02-01", endDate: "2026-02-15",
+    }];
+    database.employeeCutoffRecords = [
+      createEmployeeCutoffRecord(database.clientEmployees[0], "cutoff-a"),
+    ];
+    renderCutoffTracker();
+  `, context);
+
+  assert.equal(vm.runInContext("elements.trackerCutoffSelect.value", context), "");
+  assert.equal(vm.runInContext("selectedTrackerCutoffId", context), "");
+  assert.equal(vm.runInContext("elements.trackerCompletionCount.textContent", context), "Completed employees: 0 of 0");
+  assert.equal(vm.runInContext("elements.trackerEmployeeList.children.length", context), 1);
+  assert.equal(
+    vm.runInContext("elements.trackerEmployeeList.children[0].textContent", context),
+    "Choose a cutoff cycle to view employee entries.",
+  );
+});
+
 test("cutoff tracker records sick BTW requirements and generates pending handoff details", async () => {
   const context = createContext();
   const entry = {
@@ -2122,7 +2146,7 @@ test("sick dates are collapsed by default and use an accessible compact delete c
   assert.equal(deleteButton.attributes["aria-label"], "Delete sick date 2026-02-12");
 });
 
-test("cutoff tracker keeps saved cycles and skips duplicate generated date ranges", () => {
+test("cutoff tracker preserves explicit cycles and does not populate cycles from payroll dates", () => {
   const context = createContext();
   const savedCycle = {
     id: "tracker-custom",
@@ -2130,27 +2154,34 @@ test("cutoff tracker keeps saved cycles and skips duplicate generated date range
     startDate: "2026-12-01",
     endDate: "2026-12-15",
   };
+  const generatedCycle = {
+    id: "tracker-2026-12-16-2026-12-31",
+    name: "Dec 16 – Dec 31, 2026",
+    startDate: "2026-12-16",
+    endDate: "2026-12-31",
+    completedAt: null,
+  };
   vm.runInContext(`
     database = createEmptyDatabase();
-    database.cutoffCycles = ${JSON.stringify([savedCycle])};
-    database.employeeCutoffRecords = [];
+    database.cutoffCycles = ${JSON.stringify([savedCycle, generatedCycle])};
     database.clientEmployees = [{ name: "Jordan Lee", department: "Engineering" }];
+    database.employeeCutoffRecords = [
+      createEmployeeCutoffRecord(database.clientEmployees[0], "${generatedCycle.id}"),
+    ];
     database.payrollCutoffs = [
       { id: "period-2026-12-01", name: "December 1–15, 2026", startDate: "2026-12-01", endDate: "2026-12-15" },
       { id: "period-2026-12-16", name: "December 16–31, 2026", startDate: "2026-12-16", endDate: "2026-12-31" },
     ];
-    ensureCutoffTrackingCycles(database);
-    ensureCutoffTrackingCycles(database);
+    removeEmptyGeneratedTrackerCycles(database);
   `, context);
 
-  assert.equal(vm.runInContext("database.cutoffCycles.length", context), 2);
+  assert.equal(vm.runInContext("database.cutoffCycles.length", context), 1);
   assert.equal(vm.runInContext("database.cutoffCycles[0].name", context), savedCycle.name);
   assert.deepEqual(
     JSON.parse(vm.runInContext("JSON.stringify(database.cutoffCycles.map((cycle) => cycle.startDate))", context)),
-    ["2026-12-01", "2026-12-16"],
+    ["2026-12-01"],
   );
-  assert.equal(vm.runInContext("database.employeeCutoffRecords.length", context), 1);
-  assert.equal(vm.runInContext("database.employeeCutoffRecords[0].cutoffId", context), "tracker-2026-12-16-2026-12-31");
+  assert.equal(vm.runInContext("database.employeeCutoffRecords.length", context), 0);
 });
 
 test("generated cutoff periods include February month-end for leap and non-leap years", () => {
