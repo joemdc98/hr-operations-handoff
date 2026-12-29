@@ -3,11 +3,26 @@ const STORAGE_STORE = "settings";
 const DIRECTORY_KEY = "selectedDirectory";
 const CALENDAR_VIEW_KEY = "calendarView";
 const TASK_FILTER_STATE_KEY = "taskFilterState";
+const USER_PREFERENCES_KEY = "userPreferences";
+const OT_EARNINGS_STATE_KEY = "otEarningsInputs";
 const DATA_FILE_NAME = "hr-shift-handoff.json";
-const DEFAULT_CLIENT_NAME = "Winford Resort and Casino Manila";
-const DATA_VERSION = 8;
+const DATA_VERSION = 14;
+const CUTOFF_BACKUP_FORMAT = "hr-shift-handoff-cutoff";
+const CUTOFF_BACKUP_VERSION = 1;
+const DEFAULT_OT_REPORT_TEMPLATE = [
+  "Rendered OT Report",
+  "Client: {{client}}",
+  "Cutoff: {{cutoff}} ({{startDate}} to {{endDate}})",
+  "HR Representative: {{currentUser}}",
+  "",
+  "{{entries}}",
+  "",
+  "Total OT hours: {{totalHours}}",
+].join("\n");
 const TASK_STATUSES = ["to do", "in progress", "for review", "completed"];
 const OVERTIME_RATE_UNITS = ["hourly", "daily", "monthly"];
+const RESIGNED_CLEARANCE_STATUSES = ["pending", "in-progress", "cleared"];
+const RESIGNED_FINAL_PAY_STATUSES = ["pending", "computed", "released"];
 const DEFAULT_DEPARTMENTS = ["Engineering", "Housekeeping"];
 const DEFAULT_CUTOFF_OCCURRENCE_DAYS = [15, 30];
 const TASK_EXCEL_HEADERS = [
@@ -55,17 +70,10 @@ const elements = {
   status: document.getElementById("status"),
   clientTitle: document.getElementById("clientTitle"),
   selectedFolder: document.getElementById("selectedFolder"),
-  folderSelection: document.getElementById("folderSelection"),
-  databaseFolderSettings: document.getElementById("databaseFolderSettings"),
   chooseFolder: document.getElementById("chooseFolderButton"),
   navigation: document.getElementById("appNavigation"),
   panels: [...document.querySelectorAll(".panel")],
   navigationButtons: [...document.querySelectorAll("[data-panel]")],
-  setupGuide: document.getElementById("setupGuide"),
-  setupUserStep: document.getElementById("setupUserStep"),
-  setupEmployeeStep: document.getElementById("setupEmployeeStep"),
-  setupCutoffStep: document.getElementById("setupCutoffStep"),
-  setupShiftStep: document.getElementById("setupShiftStep"),
   taskWorkspace: document.getElementById("taskWorkspace"),
   taskFiltersDetails: document.getElementById("taskFiltersDetails"),
   taskFiltersSummary: document.getElementById("taskFiltersSummary"),
@@ -87,6 +95,7 @@ const elements = {
   clientEmployeeOriginalName: document.getElementById("clientEmployeeOriginalName"),
   clientEmployeeName: document.getElementById("clientEmployeeName"),
   clientEmployeeDepartment: document.getElementById("clientEmployeeDepartment"),
+  clientEmployeePosition: document.getElementById("clientEmployeePosition"),
   clientEmployeeSearch: document.getElementById("clientEmployeeSearch"),
   clientEmployeeDepartmentFilter: document.getElementById("clientEmployeeDepartmentFilter"),
   clientEmployeeWorkspace: document.getElementById("clientEmployeeWorkspace"),
@@ -95,6 +104,9 @@ const elements = {
   clientEmployeeEditorPanel: document.getElementById("clientEmployeeEditorPanel"),
   clientEmployeeFormHeading: document.getElementById("clientEmployeeFormHeading"),
   addClientEmployeeButton: document.getElementById("addClientEmployeeButton"),
+  clientEmployeeImportFile: document.getElementById("clientEmployeeImportFile"),
+  importClientEmployeesButton: document.getElementById("importClientEmployeesButton"),
+  exportClientEmployeesButton: document.getElementById("exportClientEmployeesButton"),
   closeClientEmployeeEditorButton: document.getElementById("closeClientEmployeeEditorButton"),
   saveClientEmployeeButton: document.getElementById("saveClientEmployeeButton"),
   cancelClientEmployeeEdit: document.getElementById("cancelClientEmployeeEdit"),
@@ -118,6 +130,100 @@ const elements = {
   taskDepartmentFilter: document.getElementById("taskDepartmentFilter"),
   userRequiredMessage: document.getElementById("userRequiredMessage"),
   taskList: document.getElementById("taskList"),
+  trackerCutoffSelect: document.getElementById("trackerCutoffSelect"),
+  trackerCutoffForm: document.getElementById("trackerCutoffForm"),
+  trackerCutoffStart: document.getElementById("trackerCutoffStart"),
+  trackerCutoffEnd: document.getElementById("trackerCutoffEnd"),
+  cutoffReadOnlyBadge: document.getElementById("cutoffReadOnlyBadge"),
+  completeVisibleTrackerEmployeesButton: document.getElementById("completeVisibleTrackerEmployeesButton"),
+  resetTrackerCutoffButton: document.getElementById("resetTrackerCutoffButton"),
+  deleteTrackerCutoffButton: document.getElementById("deleteTrackerCutoffButton"),
+  completeCutoffCheckbox: document.getElementById("completeCutoffCheckbox"),
+  cutoffCompletionDialog: document.getElementById("cutoffCompletionDialog"),
+  cutoffCompletionSummary: document.getElementById("cutoffCompletionSummary"),
+  confirmCutoffCompletionButton: document.getElementById("confirmCutoffCompletionButton"),
+  cancelCutoffCompletionButton: document.getElementById("cancelCutoffCompletionButton"),
+  trackerStatusFilter: document.getElementById("trackerStatusFilter"),
+  trackerEmployeeSearch: document.getElementById("trackerEmployeeSearch"),
+  trackerDepartmentFilter: document.getElementById("trackerDepartmentFilter"),
+  trackerCompletionCount: document.getElementById("trackerCompletionCount"),
+  trackerEmployeeList: document.getElementById("trackerEmployeeList"),
+  cutoffBackupFile: document.getElementById("cutoffBackupFile"),
+  exportCutoffBackupButton: document.getElementById("exportCutoffBackupButton"),
+  importCutoffBackupButton: document.getElementById("importCutoffBackupButton"),
+  generateHandoffButton: document.getElementById("generateHandoffButton"),
+  copyHandoffButton: document.getElementById("copyHandoffButton"),
+  handoffSummaryOutput: document.getElementById("handoffSummaryOutput"),
+  userSettingsForm: document.getElementById("userSettingsForm"),
+  currentUserName: document.getElementById("currentUserName"),
+  currentUserInitials: document.getElementById("currentUserInitials"),
+  departmentForm: document.getElementById("departmentForm"),
+  departmentFormHeading: document.getElementById("departmentFormHeading"),
+  departmentId: document.getElementById("departmentId"),
+  departmentName: document.getElementById("departmentName"),
+  saveDepartmentButton: document.getElementById("saveDepartmentButton"),
+  cancelDepartmentEditButton: document.getElementById("cancelDepartmentEditButton"),
+  departmentList: document.getElementById("departmentList"),
+  defaultReminderHours: document.getElementById("defaultReminderHours"),
+  defaultCutoffStartDay: document.getElementById("defaultCutoffStartDay"),
+  daysPerCutoff: document.getElementById("daysPerCutoff"),
+  hrLogUserMessage: document.getElementById("hrLogUserMessage"),
+  hrOvertimeForm: document.getElementById("hrOvertimeForm"),
+  hrOvertimeTotal: document.getElementById("hrOvertimeTotal"),
+  hrOvertimeId: document.getElementById("hrOvertimeId"),
+  hrOvertimeDate: document.getElementById("hrOvertimeDate"),
+  hrOvertimeHours: document.getElementById("hrOvertimeHours"),
+  hrOvertimeNote: document.getElementById("hrOvertimeNote"),
+  saveHrOvertimeButton: document.getElementById("saveHrOvertimeButton"),
+  cancelHrOvertimeEdit: document.getElementById("cancelHrOvertimeEdit"),
+  hrOvertimeList: document.getElementById("hrOvertimeList"),
+  hrLogReadOnlyBadge: document.getElementById("hrLogReadOnlyBadge"),
+  hrLogReadOnlyMessage: document.getElementById("hrLogReadOnlyMessage"),
+  hrOvertimePreviousButton: document.getElementById("hrOvertimePreviousButton"),
+  hrOvertimeTodayButton: document.getElementById("hrOvertimeTodayButton"),
+  hrOvertimeNextButton: document.getElementById("hrOvertimeNextButton"),
+  hrOvertimePeriodLabel: document.getElementById("hrOvertimePeriodLabel"),
+  hrOvertimeWeekGrid: document.getElementById("hrOvertimeWeekGrid"),
+  otEarningsHours: document.getElementById("otEarningsHours"),
+  otEarningsRate: document.getElementById("otEarningsRate"),
+  otEarningsRateUnit: document.getElementById("otEarningsRateUnit"),
+  otEarningsMultiplier: document.getElementById("otEarningsMultiplier"),
+  otEarningsAmount: document.getElementById("otEarningsAmount"),
+  clearOtEarningsButton: document.getElementById("clearOtEarningsButton"),
+  openOtReportPreviewButton: document.getElementById("openOtReportPreviewButton"),
+  otReportPreviewDialog: document.getElementById("otReportPreviewDialog"),
+  closeOtReportPreviewButton: document.getElementById("closeOtReportPreviewButton"),
+  otReportPreview: document.getElementById("otReportPreview"),
+  resignedEmployeeForm: document.getElementById("resignedEmployeeForm"),
+  resignedEmployeeFormHeading: document.getElementById("resignedEmployeeFormHeading"),
+  resignedEmployeeId: document.getElementById("resignedEmployeeId"),
+  resignedEmployeeName: document.getElementById("resignedEmployeeName"),
+  resignedEmployeeNameSuggestions: document.getElementById("resignedEmployeeNameSuggestions"),
+  clearResignedEmployeeNameButton: document.getElementById("clearResignedEmployeeNameButton"),
+  resignedClearanceStatus: document.getElementById("resignedClearanceStatus"),
+  resignedFinalPayStatus: document.getElementById("resignedFinalPayStatus"),
+  resignedEmployeeNotes: document.getElementById("resignedEmployeeNotes"),
+  saveResignedEmployeeButton: document.getElementById("saveResignedEmployeeButton"),
+  cancelResignedEmployeeEdit: document.getElementById("cancelResignedEmployeeEdit"),
+  resignedEmployeeList: document.getElementById("resignedEmployeeList"),
+  resignedClientIndicator: document.getElementById("resignedClientIndicator"),
+  hrScheduleForm: document.getElementById("hrScheduleForm"),
+  hrScheduleId: document.getElementById("hrScheduleId"),
+  hrScheduleDate: document.getElementById("hrScheduleDate"),
+  hrScheduleShiftLabel: document.getElementById("hrScheduleShiftLabel"),
+  hrScheduleType: document.getElementById("hrScheduleType"),
+  hrScheduleStatus: document.getElementById("hrScheduleStatus"),
+  hrScheduleRemindAfterHours: document.getElementById("hrScheduleRemindAfterHours"),
+  saveHrScheduleButton: document.getElementById("saveHrScheduleButton"),
+  cancelHrScheduleEdit: document.getElementById("cancelHrScheduleEdit"),
+  hrScheduleList: document.getElementById("hrScheduleList"),
+  hrSchedulePreviousButton: document.getElementById("hrSchedulePreviousButton"),
+  hrScheduleTodayButton: document.getElementById("hrScheduleTodayButton"),
+  hrScheduleNextButton: document.getElementById("hrScheduleNextButton"),
+  hrSchedulePeriodLabel: document.getElementById("hrSchedulePeriodLabel"),
+  hrScheduleWeekButton: document.getElementById("hrScheduleWeekButton"),
+  hrScheduleMonthButton: document.getElementById("hrScheduleMonthButton"),
+  hrScheduleCalendarGrid: document.getElementById("hrScheduleCalendarGrid"),
   payrollTaskCount: document.getElementById("payrollTaskCount"),
   adHocTaskCount: document.getElementById("adHocTaskCount"),
   overtimeFields: document.getElementById("overtimeFields"),
@@ -129,9 +235,6 @@ const elements = {
   overtimeAmount: document.getElementById("overtimeAmount"),
   overtimeCredited: document.getElementById("overtimeCredited"),
   payrollCreditCutoff: document.getElementById("payrollCreditCutoff"),
-  overtimeSettingsForm: document.getElementById("overtimeSettingsForm"),
-  overtimeHoursPerWorkday: document.getElementById("overtimeHoursPerWorkday"),
-  overtimeWorkdaysPerMonth: document.getElementById("overtimeWorkdaysPerMonth"),
   importTasksButton: document.getElementById("importTasksButton"),
   exportTasksButton: document.getElementById("exportTasksButton"),
   excludeCompletedOnExport: document.getElementById("excludeCompletedOnExport"),
@@ -172,34 +275,11 @@ const elements = {
   calendarWeekButton: document.getElementById("calendarWeekButton"),
   calendarMonthButton: document.getElementById("calendarMonthButton"),
   shiftCalendarGrid: document.getElementById("shiftCalendarGrid"),
-  shiftTemplateForm: document.getElementById("shiftTemplateForm"),
-  shiftTemplateId: document.getElementById("shiftTemplateId"),
-  templateStartTime: document.getElementById("templateStartTime"),
-  templateEndTime: document.getElementById("templateEndTime"),
-  saveShiftTemplateButton: document.getElementById("saveShiftTemplateButton"),
-  cancelShiftTemplateEdit: document.getElementById("cancelShiftTemplateEdit"),
-  shiftTemplateList: document.getElementById("shiftTemplateList"),
-  departmentForm: document.getElementById("departmentForm"),
-  departmentId: document.getElementById("departmentId"),
-  departmentName: document.getElementById("departmentName"),
-  saveDepartmentButton: document.getElementById("saveDepartmentButton"),
-  cancelDepartmentEdit: document.getElementById("cancelDepartmentEdit"),
-  departmentList: document.getElementById("departmentList"),
-  cutoffScheduleForm: document.getElementById("cutoffScheduleForm"),
-  cutoffOccurrenceDays: document.getElementById("cutoffOccurrenceDays"),
-  saveCutoffScheduleButton: document.getElementById("saveCutoffScheduleButton"),
-  cutoffList: document.getElementById("cutoffList"),
-  clientForm: document.getElementById("clientForm"),
-  clientName: document.getElementById("clientName"),
   toast: document.getElementById("toast"),
+  followUpToast: document.getElementById("followUpToast"),
+  followUpToastMessage: document.getElementById("followUpToastMessage"),
+  dismissFollowUpToastButton: document.getElementById("dismissFollowUpToastButton"),
 };
-
-function resetShiftTemplateForm() {
-  elements.shiftTemplateForm.reset();
-  elements.shiftTemplateId.value = "";
-  elements.saveShiftTemplateButton.textContent = "Add Allowed Shift";
-  elements.cancelShiftTemplateEdit.hidden = true;
-}
 
 let directoryHandle;
 let database;
@@ -207,9 +287,30 @@ let cutoffViewInitialized = false;
 let savedTaskFilterState;
 let taskFilterStateInitialized = false;
 let toastTimer;
+let visibleFollowUpToastKey = "";
+let dismissedFollowUpToastKey = "";
 let calendarView = "week";
 let calendarDate = new Date();
 let activeClientEmployeeSuggestionIndex = -1;
+let selectedTrackerCutoffId = "";
+let cutoffCompletionPendingId = "";
+const openTrackerSickSections = new Set();
+let currentUserProfile = { name: "", initials: "" };
+let defaultReminderHours = 24;
+let defaultCutoffStartDay = 1;
+let daysPerCutoff = 15;
+let userPreferences = {
+  currentUser: { name: "", initials: "" },
+  reminderHours: 24,
+  defaultCutoffStartDay: 1,
+  daysPerCutoff: 15,
+  scheduleCalendarView: "week",
+};
+let otEarningsInputState = { hours: "", rate: "", rateUnit: "hourly", multiplier: "" };
+let otEarningsSaveTimer;
+let hrOvertimeCalendarDate = new Date();
+let hrScheduleCalendarDate = new Date();
+let hrScheduleCalendarView = "week";
 
 elements.chooseFolder.addEventListener("click", chooseFolder);
 elements.navigationButtons.forEach((button) => {
@@ -256,6 +357,16 @@ elements.cancelClientEmployeeEdit.addEventListener("click", () => {
   closeClientEmployeeEditor();
 });
 elements.addClientEmployeeButton.addEventListener("click", addClientEmployee);
+elements.importClientEmployeesButton.addEventListener("click", () => (
+  elements.clientEmployeeImportFile.click()
+));
+elements.clientEmployeeImportFile.addEventListener("change", () => {
+  const file = elements.clientEmployeeImportFile.files[0];
+  if (file) runSafely(() => importClientEmployees(file));
+});
+elements.exportClientEmployeesButton.addEventListener("click", () => (
+  runSafely(exportClientEmployees)
+));
 elements.closeClientEmployeeEditorButton.addEventListener("click", () => closeClientEmployeeEditor());
 elements.clientEmployeeSearch.addEventListener("input", renderClientEmployeeList);
 elements.clientEmployeeDepartmentFilter.addEventListener("change", renderClientEmployeeList);
@@ -274,18 +385,6 @@ elements.taskImportFile.addEventListener("change", () => {
   if (file) runSafely(() => importTasks(file));
 });
 elements.exportTasksButton.addEventListener("click", () => runSafely(exportTasks));
-elements.employeeForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  runSafely(saveEmployee);
-});
-elements.cancelEmployeeEdit.addEventListener("click", () => {
-  resetEmployeeForm();
-  closeEmployeeEditor();
-});
-elements.addEmployeeButton.addEventListener("click", addEmployee);
-elements.closeEmployeeEditorButton.addEventListener("click", () => closeEmployeeEditor());
-elements.employeeSearch.addEventListener("input", renderEmployeeList);
-elements.employeeFiltersDetails.addEventListener("toggle", renderEmployeeList);
 elements.shiftForm.addEventListener("submit", (event) => {
   event.preventDefault();
   runSafely(saveShift);
@@ -318,27 +417,151 @@ elements.shiftCalendarGrid.addEventListener("dragstart", handleShiftDragStart);
 elements.shiftCalendarGrid.addEventListener("dragover", handleShiftDragOver);
 elements.shiftCalendarGrid.addEventListener("drop", handleShiftDrop);
 document.addEventListener("fullscreenchange", updateCalendarFullscreenButton);
-elements.shiftTemplateForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  runSafely(saveShiftTemplate);
+elements.trackerCutoffSelect.addEventListener("change", () => {
+  selectedTrackerCutoffId = elements.trackerCutoffSelect.value;
+  renderCutoffTracker();
+  renderClientEmployeeList();
+  renderMyHrLog();
+  renderResignedEmployees();
+  renderHandoffPreview();
 });
-elements.cancelShiftTemplateEdit.addEventListener("click", resetShiftTemplateForm);
+elements.trackerCutoffStart.addEventListener("change", updateCutoffEndFromStart);
+elements.trackerCutoffForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  runSafely(createTrackerCutoff);
+});
+elements.completeCutoffCheckbox.addEventListener("change", () => {
+  const cycle = database?.cutoffCycles.find((item) => item.id === selectedTrackerCutoffId);
+  if (!elements.completeCutoffCheckbox.checked) {
+    if (!isCutoffCompleted(cycle)) return;
+    runSafely(async () => {
+      try {
+        await unmarkTrackerCutoffCompleted(cycle.id);
+      } catch (error) {
+        elements.completeCutoffCheckbox.checked = isCutoffCompleted(
+          database?.cutoffCycles.find((item) => item.id === cycle.id),
+        );
+        throw error;
+      }
+    });
+    return;
+  }
+  runSafely(async () => {
+    try {
+      await markTrackerCutoffCompleted();
+    } catch (error) {
+      elements.completeCutoffCheckbox.checked = isCutoffCompleted(
+        database?.cutoffCycles.find((item) => item.id === selectedTrackerCutoffId),
+      );
+      throw error;
+    }
+  });
+});
+elements.confirmCutoffCompletionButton.addEventListener("click", () => {
+  runSafely(async () => {
+    try {
+      await confirmTrackerCutoffCompleted();
+    } catch (error) {
+      elements.completeCutoffCheckbox.checked = isCutoffCompleted(
+        database?.cutoffCycles.find((item) => item.id === cutoffCompletionPendingId),
+      );
+      throw error;
+    }
+  });
+});
+elements.cancelCutoffCompletionButton.addEventListener("click", closeCutoffCompletionDialog);
+elements.exportCutoffBackupButton.addEventListener("click", () => runSafely(exportActiveCutoffBackup));
+elements.importCutoffBackupButton.addEventListener("click", () => elements.cutoffBackupFile.click());
+elements.resetTrackerCutoffButton.addEventListener("click", () => (
+  runSafely(resetSelectedCutoffTracking)
+));
+elements.completeVisibleTrackerEmployeesButton.addEventListener("click", () => (
+  runSafely(completeVisibleTrackerEmployees)
+));
+elements.deleteTrackerCutoffButton.addEventListener("click", () => (
+  runSafely(deleteSelectedTrackerCutoff)
+));
+elements.cutoffBackupFile.addEventListener("change", () => {
+  const file = elements.cutoffBackupFile.files[0];
+  if (file) runSafely(() => importActiveCutoffBackup(file));
+});
+elements.trackerStatusFilter.addEventListener("change", renderCutoffTracker);
+elements.trackerEmployeeSearch.addEventListener("input", renderCutoffTracker);
+elements.trackerDepartmentFilter.addEventListener("change", renderCutoffTracker);
+elements.trackerEmployeeList.addEventListener("change", (event) => {
+  const field = event.target;
+  if (!field.dataset.trackerField) return;
+  runSafely(() => saveTrackerField(field));
+});
+elements.generateHandoffButton.addEventListener("click", () => runSafely(generateHandoffPreview));
+elements.copyHandoffButton.addEventListener("click", () => runSafely(copyHandoffSummary));
+elements.userSettingsForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  runSafely(saveUserSettings);
+});
 elements.departmentForm.addEventListener("submit", (event) => {
   event.preventDefault();
   runSafely(saveDepartment);
 });
-elements.cancelDepartmentEdit.addEventListener("click", resetDepartmentForm);
-elements.cutoffScheduleForm.addEventListener("submit", (event) => {
+elements.cancelDepartmentEditButton.addEventListener("click", resetDepartmentForm);
+elements.hrOvertimeForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  runSafely(saveCutoffSchedule);
+  runSafely(saveHrOvertime);
 });
-elements.overtimeSettingsForm.addEventListener("submit", (event) => {
+elements.hrOvertimeHours.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
   event.preventDefault();
-  runSafely(saveOvertimeSettings);
+  elements.hrOvertimeForm.requestSubmit();
 });
-elements.clientForm.addEventListener("submit", (event) => {
+elements.hrOvertimeDate.addEventListener("change", renderMyHrLog);
+elements.cancelHrOvertimeEdit.addEventListener("click", resetHrOvertimeForm);
+elements.hrOvertimePreviousButton.addEventListener("click", () => moveHrOvertimeWeek(-1));
+elements.hrOvertimeTodayButton.addEventListener("click", () => {
+  hrOvertimeCalendarDate = new Date();
+  renderHrOvertimeWeekCalendar(database.hrOtEntries);
+});
+elements.hrOvertimeNextButton.addEventListener("click", () => moveHrOvertimeWeek(1));
+for (const field of [
+  elements.otEarningsHours,
+  elements.otEarningsRate,
+  elements.otEarningsRateUnit,
+  elements.otEarningsMultiplier,
+]) {
+  field.addEventListener("input", handleOtEarningsInput);
+  field.addEventListener("change", handleOtEarningsInput);
+}
+elements.clearOtEarningsButton.addEventListener("click", () => runSafely(clearOtEarningsInputs));
+elements.hrScheduleForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  runSafely(saveClientName);
+  runSafely(saveHrSchedule);
+});
+elements.cancelHrScheduleEdit.addEventListener("click", resetHrScheduleForm);
+elements.hrSchedulePreviousButton.addEventListener("click", () => moveHrSchedulePeriod(-1));
+elements.hrScheduleTodayButton.addEventListener("click", () => {
+  hrScheduleCalendarDate = new Date();
+  renderHrScheduleCalendar();
+});
+elements.hrScheduleNextButton.addEventListener("click", () => moveHrSchedulePeriod(1));
+elements.hrScheduleWeekButton.addEventListener("click", () => runSafely(() => setHrScheduleCalendarView("week")));
+elements.hrScheduleMonthButton.addEventListener("click", () => runSafely(() => setHrScheduleCalendarView("month")));
+elements.openOtReportPreviewButton.addEventListener("click", () => {
+  elements.otReportPreviewDialog.showModal();
+});
+elements.closeOtReportPreviewButton.addEventListener("click", () => {
+  elements.otReportPreviewDialog.close();
+});
+elements.resignedEmployeeForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  runSafely(saveResignedEmployee);
+});
+elements.cancelResignedEmployeeEdit.addEventListener("click", resetResignedEmployeeForm);
+elements.resignedEmployeeName.addEventListener("input", handleResignedEmployeeNameInput);
+elements.clearResignedEmployeeNameButton.addEventListener("click", clearResignedEmployeeName);
+elements.dismissFollowUpToastButton.addEventListener("click", () => {
+  dismissedFollowUpToastKey = visibleFollowUpToastKey;
+  visibleFollowUpToastKey = "";
+  elements.followUpToast.hidden = true;
+  elements.followUpToast.classList.remove("visible");
 });
 initialize();
 
@@ -346,13 +569,31 @@ async function initialize() {
   try {
     calendarView = await readSavedCalendarView();
     savedTaskFilterState = await readSavedTaskFilterState();
+    userPreferences = await readSavedUserPreferences();
+    currentUserProfile = userPreferences.currentUser;
+    defaultReminderHours = userPreferences.reminderHours;
+    defaultCutoffStartDay = userPreferences.defaultCutoffStartDay;
+    daysPerCutoff = userPreferences.daysPerCutoff;
+    hrScheduleCalendarView = userPreferences.scheduleCalendarView;
+    elements.currentUserName.value = currentUserProfile.name;
+    elements.currentUserInitials.value = currentUserProfile.initials;
+    elements.defaultReminderHours.value = String(defaultReminderHours);
+    elements.defaultCutoffStartDay.value = String(defaultCutoffStartDay);
+    elements.daysPerCutoff.value = String(daysPerCutoff);
+    elements.hrScheduleRemindAfterHours.value = String(defaultReminderHours);
+    otEarningsInputState = normalizeOtEarningsInputs(
+      await readLocalPreference(OT_EARNINGS_STATE_KEY),
+    );
+    applyOtEarningsInputs();
     directoryHandle = await readSavedDirectory();
+    renderFolderContext();
     if (!directoryHandle) return;
 
     elements.selectedFolder.textContent = `${directoryHandle.name} / ${DATA_FILE_NAME}`;
     const permission = await directoryHandle.queryPermission({ mode: "readwrite" });
     if (permission !== "granted") {
       elements.status.textContent = "Folder access expired. Choose the folder again.";
+      showPanel("settingsPanel");
       return;
     }
 
@@ -381,11 +622,12 @@ async function chooseFolder() {
 
     await saveDirectory(handle);
     directoryHandle = handle;
-    elements.selectedFolder.textContent = `${handle.name} / ${DATA_FILE_NAME}`;
+    renderFolderContext();
     await loadDatabaseFromFolder();
   } catch (error) {
     if (error.name !== "AbortError") {
       elements.navigation.hidden = true;
+      showPanel("settingsPanel");
       elements.status.textContent = "Could not open the selected folder";
       showToast(error.message, true);
     }
@@ -416,6 +658,7 @@ async function loadDatabaseFromFolder() {
     fileHandle = await directoryHandle.getFileHandle(DATA_FILE_NAME, { create: true });
     database = createEmptyDatabase();
     refreshCutoffSchedule(database);
+    ensureCutoffTrackingCycles(database);
     await writeDatabaseFile(database, fileHandle);
     createdDatabase = true;
   } else {
@@ -428,6 +671,7 @@ async function loadDatabaseFromFolder() {
     const savedBeforeRefresh = JSON.stringify(savedDatabase);
     database = validateDatabase(savedDatabase);
     refreshCutoffSchedule(database);
+    ensureCutoffTrackingCycles(database);
     validateDatabase(database);
     cutoffScheduleUpdated = savedBeforeRefresh !== JSON.stringify(database);
     if (needsMigration || cutoffScheduleUpdated) {
@@ -436,19 +680,13 @@ async function loadDatabaseFromFolder() {
   }
 
   elements.navigation.hidden = false;
-  elements.databaseFolderSettings.append(elements.folderSelection);
   renderApplication();
-  showPanel(!database.currentUserId
-    ? "employeesPanel"
-    : database.tasks.length === 0
-      ? "settingsPanel"
-      : "tasksPanel");
-  const currentUser = getCurrentUser();
-  elements.status.textContent = createdDatabase
-    ? `New database created in ${directoryHandle.name}. Start in Settings.`
-    : !currentUser
-      ? "Set the current HR user from the HR Employees page to begin."
-      : fullName(currentUser);
+  showPanel("cutoffTrackerPanel");
+  elements.status.textContent = currentUserProfile.name
+    ? currentUserProfileLabel()
+    : createdDatabase
+      ? `New database created in ${directoryHandle.name}. Set Current User in Settings to begin.`
+      : "Set Current User in Settings to begin.";
   if (cutoffScheduleUpdated) {
     showToast("Cutoff schedule refreshed. Existing task and OT cutoff assignments were preserved.");
   }
@@ -457,7 +695,6 @@ async function loadDatabaseFromFolder() {
 function createEmptyDatabase() {
   return {
     version: DATA_VERSION,
-    clientName: DEFAULT_CLIENT_NAME,
     currentUserId: null,
     employees: [],
     clientEmployees: [],
@@ -467,6 +704,13 @@ function createEmptyDatabase() {
     overtimeSettings: createDefaultOvertimeSettings(),
     payrollCutoffs: [],
     cutoffHistory: [],
+    cutoffCycles: [],
+    employeeCutoffRecords: [],
+    hrOvertimeLogs: [],
+    hrScheduleRequests: [],
+    hrOtEntries: [],
+    hrScheduleItems: [],
+    resignedEmployees: [],
     shifts: [],
     tasks: [],
   };
@@ -497,14 +741,15 @@ function findClientEmployee(employees, employeeName) {
   return employees.find((employee) => employee.name.toLocaleLowerCase() === normalizedName);
 }
 
-function upsertClientEmployee(employees, employeeName, department) {
+function upsertClientEmployee(employees, employeeName, department, position = undefined) {
   const name = employeeName.trim();
   const existing = findClientEmployee(employees, name);
   if (existing) {
     existing.name = name;
     existing.department = department;
+    if (position !== undefined) existing.position = position;
   } else if (name) {
-    employees.push({ name, department });
+    employees.push({ name, department, position: position || "" });
   }
 }
 
@@ -514,21 +759,6 @@ function createDefaultShiftTemplates() {
     startTime,
     endTime,
   }));
-}
-
-function parseCutoffOccurrenceDays(value) {
-  const entries = value.split(",").map((entry) => entry.trim());
-  if (!entries.length || entries.some((entry) => !/^\d{1,2}$/.test(entry))) {
-    throw new Error("Enter cutoff occurrence days as comma-separated numbers from 1 to 31.");
-  }
-  const days = entries.map(Number);
-  if (
-    days.some((day) => day < 1 || day > 31)
-    || new Set(days).size !== days.length
-  ) {
-    throw new Error("Cutoff occurrence days must be unique numbers from 1 to 31.");
-  }
-  return days.sort((a, b) => a - b);
 }
 
 function refreshCutoffSchedule(target, now = new Date()) {
@@ -611,6 +841,52 @@ function refreshCutoffSchedule(target, now = new Date()) {
 
 function archivedByKeyHasId(archivedByKey, id) {
   return [...archivedByKey.values()].some((cutoff) => cutoff.id === id);
+}
+
+function createEmployeeCutoffRecord(employee, cutoffId) {
+  return {
+    cutoffId,
+    employeeName: employee.name,
+    position: typeof employee.position === "string" ? employee.position : "",
+    sickDates: [],
+    checks: {
+      btw: false,
+      absent: false,
+      leave: false,
+      dtr: false,
+      ot: false,
+    },
+    completed: false,
+    needsAttention: false,
+    handoffNote: "",
+    updatedAt: new Date().toISOString(),
+    processedBy: "",
+  };
+}
+
+function ensureCutoffTrackingCycles(target) {
+  if (!Array.isArray(target.cutoffCycles)) target.cutoffCycles = [];
+  if (!Array.isArray(target.employeeCutoffRecords)) target.employeeCutoffRecords = [];
+  const knownRanges = new Set(target.cutoffCycles.map((cycle) => (
+    `${cycle.startDate}\u0000${cycle.endDate}`
+  )));
+  const sourceCutoffs = [...target.payrollCutoffs, ...target.cutoffHistory];
+  for (const cutoff of sourceCutoffs) {
+    const rangeKey = `${cutoff.startDate}\u0000${cutoff.endDate}`;
+    if (knownRanges.has(rangeKey)) continue;
+    const cycle = {
+      id: `tracker-${cutoff.startDate}-${cutoff.endDate}`,
+      name: formatTrackerCutoffName(cutoff.startDate, cutoff.endDate),
+      startDate: cutoff.startDate,
+      endDate: cutoff.endDate,
+      completedAt: null,
+    };
+    target.cutoffCycles.push(cycle);
+    target.employeeCutoffRecords.push(...target.clientEmployees.map((employee) => (
+      createEmployeeCutoffRecord(employee, cycle.id)
+    )));
+    knownRanges.add(rangeKey);
+  }
 }
 
 function generateCutoffPeriods(occurrenceDays, firstDate, lastDate) {
@@ -697,8 +973,7 @@ function validateDatabase(value) {
   if (
     !value
     || typeof value !== "object"
-    || ![1, 2, 3, 4, 5, 6, 7, DATA_VERSION].includes(sourceVersion)
-    || typeof value.clientName !== "string"
+    || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, DATA_VERSION].includes(sourceVersion)
     || !(value.currentUserId === null || typeof value.currentUserId === "string")
     || !Array.isArray(value.employees)
     || !Array.isArray(value.shifts)
@@ -833,6 +1108,122 @@ function validateDatabase(value) {
     value.cutoffHistory = Array.isArray(value.cutoffHistory) ? value.cutoffHistory : [];
     value.version = DATA_VERSION;
   }
+  if (sourceVersion < 9) {
+    value.cutoffTracking = Array.isArray(value.cutoffTracking) ? value.cutoffTracking : [];
+    value.hrOvertimeLogs = Array.isArray(value.hrOvertimeLogs) ? value.hrOvertimeLogs : [];
+    value.hrScheduleRequests = Array.isArray(value.hrScheduleRequests)
+      ? value.hrScheduleRequests
+      : [];
+    value.version = DATA_VERSION;
+  }
+  if (sourceVersion < 10) {
+    const legacyCycles = Array.isArray(value.cutoffTracking) ? value.cutoffTracking : [];
+    value.cutoffCycles = legacyCycles.map((cycle) => ({
+      id: cycle.id,
+      name: cycle.name,
+      startDate: cycle.startDate,
+      endDate: cycle.endDate,
+    }));
+    value.employeeCutoffRecords = legacyCycles.flatMap((cycle) => (
+      (Array.isArray(cycle.entries) ? cycle.entries : []).map((entry) => ({
+        cutoffId: cycle.id,
+        employeeName: entry.employeeName,
+        clientGroup: typeof entry.clientGroup === "string"
+          ? entry.clientGroup
+          : entry.department || "",
+        sickDates: Array.isArray(entry.sickDates)
+          ? entry.sickDates
+          : entry.sickDate
+            ? [entry.sickDate]
+            : [],
+        checks: {
+          btw: Boolean(entry.checks?.btw ?? entry.btwComplete),
+          absent: Boolean(entry.checks?.absent ?? entry.absentComplete),
+          leave: Boolean(entry.checks?.leave ?? entry.leaveComplete),
+          dtr: Boolean(entry.checks?.dtr ?? entry.dtrComplete),
+          ot: Boolean(entry.checks?.ot ?? entry.otComplete),
+        },
+        needsAttention: Boolean(entry.needsAttention),
+        handoffNote: typeof entry.handoffNote === "string"
+          ? entry.handoffNote
+          : entry.note || "",
+        updatedAt: isValidDate(entry.updatedAt) ? entry.updatedAt : new Date().toISOString(),
+      }))
+    ));
+    delete value.cutoffTracking;
+    value.hrOtEntries = Array.isArray(value.hrOtEntries) ? value.hrOtEntries : [];
+    value.hrScheduleItems = Array.isArray(value.hrScheduleItems) ? value.hrScheduleItems : [];
+    value.version = DATA_VERSION;
+  }
+  if (sourceVersion < 11) value.version = DATA_VERSION;
+  delete value.clientName;
+  if (Array.isArray(value.employeeCutoffRecords)) {
+    const recordsWithLegacyGroups = value.employeeCutoffRecords.filter((record) => (
+      typeof record?.clientGroup === "string" && record.clientGroup.trim()
+    ));
+    if (recordsWithLegacyGroups.length) {
+      if (!Array.isArray(value.clientEmployees)) value.clientEmployees = [];
+      if (!Array.isArray(value.departments)) value.departments = [...DEFAULT_DEPARTMENTS];
+    }
+    for (const record of recordsWithLegacyGroups) {
+      const department = record.clientGroup.trim();
+      const employeeName = typeof record.employeeName === "string"
+        ? record.employeeName.trim()
+        : "";
+      if (!value.departments.includes(department)) value.departments.push(department);
+      if (
+        employeeName
+        && !value.clientEmployees.some((employee) => (
+          employee?.name?.toLocaleLowerCase() === employeeName.toLocaleLowerCase()
+        ))
+      ) {
+        value.clientEmployees.push({ name: employeeName, department });
+      }
+    }
+    for (const record of value.employeeCutoffRecords) {
+      if (!record || typeof record !== "object") continue;
+      delete record.clientGroup;
+      if (record.processedBy === undefined) record.processedBy = "";
+    }
+  }
+  if (sourceVersion < 12) value.version = DATA_VERSION;
+  if (Array.isArray(value.clientEmployees)) {
+    for (const employee of value.clientEmployees) {
+      if (employee && employee.position === undefined) employee.position = "";
+    }
+  }
+  if (Array.isArray(value.cutoffCycles)) {
+    for (const cycle of value.cutoffCycles) {
+      if (!cycle || !isValidDateOnly(cycle.startDate) || !isValidDateOnly(cycle.endDate)) continue;
+      cycle.name = formatTrackerCutoffName(cycle.startDate, cycle.endDate);
+      if (cycle.completedAt === undefined) cycle.completedAt = null;
+    }
+  }
+  if (Array.isArray(value.employeeCutoffRecords)) {
+    for (const record of value.employeeCutoffRecords) {
+      if (!record || typeof record !== "object") continue;
+      if (record.position === undefined) {
+        const employee = Array.isArray(value.clientEmployees)
+          ? findClientEmployee(
+            value.clientEmployees,
+            typeof record.employeeName === "string" ? record.employeeName : "",
+          )
+          : null;
+        record.position = employee?.position || "";
+      }
+      if (record.completed === undefined) {
+        record.completed = Boolean(
+          record.checks?.dtr
+          && (!record.sickDates?.length || record.checks?.btw),
+        );
+      }
+    }
+  }
+  if (sourceVersion < 13) value.version = DATA_VERSION;
+  if (sourceVersion < 14) {
+    if (!Array.isArray(value.resignedEmployees)) value.resignedEmployees = [];
+    value.version = DATA_VERSION;
+  }
   if (!Array.isArray(value.shiftTemplates)) {
     throw new Error(`${DATA_FILE_NAME} contains an invalid allowed-shift list.`);
   }
@@ -840,6 +1231,13 @@ function validateDatabase(value) {
     !Array.isArray(value.departments)
     || !Array.isArray(value.payrollCutoffs)
     || !Array.isArray(value.cutoffHistory)
+    || !Array.isArray(value.cutoffCycles)
+    || !Array.isArray(value.employeeCutoffRecords)
+    || !Array.isArray(value.hrOvertimeLogs)
+    || !Array.isArray(value.hrScheduleRequests)
+    || !Array.isArray(value.hrOtEntries)
+    || !Array.isArray(value.hrScheduleItems)
+    || !Array.isArray(value.resignedEmployees)
     || !Array.isArray(value.cutoffOccurrenceDays)
     || value.cutoffOccurrenceDays.length === 0
     || value.cutoffOccurrenceDays.some((day) => !Number.isInteger(day) || day < 1 || day > 31)
@@ -881,6 +1279,9 @@ function validateDatabase(value) {
       || !employee.name.trim()
       || employee.name !== employee.name.trim()
       || typeof employee.department !== "string"
+      || typeof employee.position !== "string"
+      || employee.position.length > 120
+      || employee.position !== employee.position.trim()
       || (employee.department && !value.departments.includes(employee.department))
     ))
     || new Set(value.clientEmployees.map((employee) => employee.name.toLocaleLowerCase())).size !== value.clientEmployees.length
@@ -948,6 +1349,152 @@ function validateDatabase(value) {
     ) {
       throw new Error(`${DATA_FILE_NAME} contains an invalid historical payroll cutoff.`);
     }
+  }
+  const trackingRanges = new Set();
+  const cutoffCycleIds = new Set();
+  for (const cycle of value.cutoffCycles) {
+    if (
+      !cycle
+      || typeof cycle.id !== "string"
+      || typeof cycle.name !== "string"
+      || !isValidDateOnly(cycle.startDate)
+      || !isValidDateOnly(cycle.endDate)
+      || cycle.startDate > cycle.endDate
+      || !(cycle.completedAt === null || isValidDate(cycle.completedAt))
+      || cutoffCycleIds.has(cycle.id)
+      || trackingRanges.has(`${cycle.startDate}\u0000${cycle.endDate}`)
+    ) {
+      throw new Error(`${DATA_FILE_NAME} contains an invalid client-employee cutoff cycle.`);
+    }
+    cutoffCycleIds.add(cycle.id);
+    trackingRanges.add(`${cycle.startDate}\u0000${cycle.endDate}`);
+  }
+  const cutoffEmployeeKeys = new Set();
+  for (const record of value.employeeCutoffRecords) {
+    const employeeKey = typeof record?.employeeName === "string"
+      ? `${record.cutoffId}\u0000${record.employeeName.toLocaleLowerCase()}`
+      : "";
+    if (
+      !record
+      || typeof record.cutoffId !== "string"
+      || !cutoffCycleIds.has(record.cutoffId)
+      || typeof record.employeeName !== "string"
+      || !record.employeeName.trim()
+      || typeof record.position !== "string"
+      || record.position.length > 120
+      || record.position !== record.position.trim()
+      || !Array.isArray(record.sickDates)
+      || record.sickDates.some((date) => !isValidDateOnly(date))
+      || new Set(record.sickDates).size !== record.sickDates.length
+      || !record.checks
+      || !["btw", "absent", "leave", "dtr", "ot"].every(
+        (check) => typeof record.checks[check] === "boolean",
+      )
+      || typeof record.completed !== "boolean"
+      || (record.completed && (
+        !record.checks.dtr || (record.sickDates.length > 0 && !record.checks.btw)
+      ))
+      || !(record.needsAttention === undefined || typeof record.needsAttention === "boolean")
+      || typeof record.handoffNote !== "string"
+      || record.handoffNote.length > 500
+      || !isValidDate(record.updatedAt)
+      || typeof record.processedBy !== "string"
+      || record.processedBy.length > 131
+      || (record.checks.btw && record.sickDates.length === 0)
+      || cutoffEmployeeKeys.has(employeeKey)
+    ) {
+      throw new Error(`${DATA_FILE_NAME} contains an invalid employee cutoff record.`);
+    }
+    cutoffEmployeeKeys.add(employeeKey);
+  }
+  for (const log of value.hrOvertimeLogs) {
+    if (
+      !log
+      || typeof log.id !== "string"
+      || typeof log.employeeId !== "string"
+      || typeof log.employeeName !== "string"
+      || !isValidDateOnly(log.date)
+      || !Number.isFinite(log.hours)
+      || log.hours <= 0
+      || typeof log.note !== "string"
+      || log.note.length > 300
+      || !isValidDate(log.updatedAt)
+    ) {
+      throw new Error(`${DATA_FILE_NAME} contains an invalid HR overtime log.`);
+    }
+  }
+  for (const request of value.hrScheduleRequests) {
+    if (
+      !request
+      || typeof request.id !== "string"
+      || typeof request.employeeId !== "string"
+      || typeof request.employeeName !== "string"
+      || !isValidDateOnly(request.date)
+      || !["shift", "dayoff", "leave"].includes(request.type)
+      || !["pending", "approved", "rejected"].includes(request.status)
+      || typeof request.managerFollowUp !== "boolean"
+      || typeof request.note !== "string"
+      || request.note.length > 300
+      || !isValidDate(request.updatedAt)
+    ) {
+      throw new Error(`${DATA_FILE_NAME} contains an invalid HR schedule request.`);
+    }
+  }
+  for (const entry of value.hrOtEntries) {
+    if (
+      !entry
+      || typeof entry.id !== "string"
+      || !(entry.cutoffId === null || typeof entry.cutoffId === "string")
+      || (entry.cutoffId !== null && !cutoffCycleIds.has(entry.cutoffId))
+      || !isValidDateOnly(entry.date)
+      || !Number.isFinite(entry.hours)
+      || entry.hours <= 0
+      || typeof entry.note !== "string"
+      || entry.note.length > 300
+    ) {
+      throw new Error(`${DATA_FILE_NAME} contains an invalid HR overtime entry.`);
+    }
+  }
+  for (const item of value.hrScheduleItems) {
+    if (
+      !item
+      || typeof item.id !== "string"
+      || !isValidDateOnly(item.date)
+      || typeof item.shiftLabel !== "string"
+      || !["shift", "dayoff", "leave"].includes(item.requestType)
+      || !["pending", "approved", "rejected"].includes(item.status)
+      || !(item.lastFollowedUpAt === null || isValidDate(item.lastFollowedUpAt))
+      || !Number.isFinite(item.remindAfterHours)
+      || item.remindAfterHours <= 0
+    ) {
+      throw new Error(`${DATA_FILE_NAME} contains an invalid HR schedule item.`);
+    }
+  }
+  const resignedEmployeeIds = new Set();
+  const resignedEmployeeNames = new Set();
+  for (const record of value.resignedEmployees) {
+    const employeeName = typeof record?.employeeName === "string"
+      ? record.employeeName.toLocaleLowerCase()
+      : "";
+    if (
+      !record
+      || typeof record.id !== "string"
+      || !record.id
+      || typeof record.employeeName !== "string"
+      || !record.employeeName.trim()
+      || record.employeeName !== record.employeeName.trim()
+      || !RESIGNED_CLEARANCE_STATUSES.includes(record.clearanceStatus)
+      || !RESIGNED_FINAL_PAY_STATUSES.includes(record.finalPayStatus)
+      || typeof record.notes !== "string"
+      || record.notes.length > 1000
+      || !isValidDate(record.updatedAt)
+      || resignedEmployeeIds.has(record.id)
+      || resignedEmployeeNames.has(employeeName)
+    ) {
+      throw new Error(`${DATA_FILE_NAME} contains an invalid resigned-employee clearance record.`);
+    }
+    resignedEmployeeIds.add(record.id);
+    resignedEmployeeNames.add(employeeName);
   }
   for (const shift of value.shifts) {
     if (
@@ -1063,10 +1610,9 @@ async function writeDatabaseFile(data, existingFileHandle) {
 async function persist(nextDatabase) {
   await writeDatabaseFile(nextDatabase);
   database = nextDatabase;
-  const currentUser = getCurrentUser();
-  elements.status.textContent = currentUser
-    ? fullName(currentUser)
-    : "Set the current HR user from the HR Employees page to begin.";
+  elements.status.textContent = currentUserProfile.name
+    ? currentUserProfileLabel()
+    : "Set Current User in Settings to begin.";
   renderApplication();
 }
 
@@ -1153,6 +1699,79 @@ async function readSavedTaskFilterState() {
   }
 }
 
+async function readSavedUserPreferences() {
+  const saved = await readLocalPreference(USER_PREFERENCES_KEY);
+  const currentUser = saved?.currentUser;
+  const reminderHours = Number(saved?.reminderHours);
+  return {
+    currentUser: currentUser && typeof currentUser.name === "string"
+      ? {
+        name: currentUser.name.trim(),
+        initials: typeof currentUser.initials === "string"
+          ? currentUser.initials.trim().toLocaleUpperCase()
+          : "",
+      }
+      : { name: "", initials: "" },
+    reminderHours: Number.isInteger(reminderHours) && reminderHours > 0
+      ? reminderHours
+      : 24,
+    defaultCutoffStartDay: [1, 16].includes(Number(saved?.defaultCutoffStartDay))
+      ? Number(saved.defaultCutoffStartDay)
+      : 1,
+    daysPerCutoff: Number.isInteger(Number(saved?.daysPerCutoff))
+      && Number(saved.daysPerCutoff) >= 1
+      && Number(saved.daysPerCutoff) <= 31
+      ? Number(saved.daysPerCutoff)
+      : 15,
+    scheduleCalendarView: saved?.scheduleCalendarView === "month" ? "month" : "week",
+  };
+}
+
+function normalizeOtEarningsInputs(saved) {
+  const source = saved && typeof saved === "object" ? saved : {};
+  return {
+    hours: typeof source.hours === "string" ? source.hours.slice(0, 20) : "",
+    rate: typeof source.rate === "string" ? source.rate.slice(0, 20) : "",
+    rateUnit: source.rateUnit === "" || OVERTIME_RATE_UNITS.includes(source.rateUnit)
+      ? source.rateUnit
+      : "hourly",
+    multiplier: typeof source.multiplier === "string" ? source.multiplier.slice(0, 20) : "",
+  };
+}
+
+async function readLocalPreference(key) {
+  const storage = await openStorageDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = storage.transaction(STORAGE_STORE, "readonly");
+      const request = transaction.objectStore(STORAGE_STORE).get(key);
+      let value;
+      request.onsuccess = () => { value = request.result; };
+      request.onerror = () => reject(request.error || new Error("Could not read local extension settings."));
+      transaction.oncomplete = () => resolve(value);
+      transaction.onerror = () => reject(transaction.error || new Error("Could not read local extension settings."));
+      transaction.onabort = () => reject(transaction.error || new Error("Reading local extension settings was cancelled."));
+    });
+  } finally {
+    storage.close();
+  }
+}
+
+async function saveLocalPreference(key, value) {
+  const storage = await openStorageDatabase();
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = storage.transaction(STORAGE_STORE, "readwrite");
+      transaction.objectStore(STORAGE_STORE).put(value, key);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error("Could not save local extension settings."));
+      transaction.onabort = () => reject(transaction.error || new Error("Saving local extension settings was cancelled."));
+    });
+  } finally {
+    storage.close();
+  }
+}
+
 async function saveDirectory(handle) {
   const storage = await openStorageDatabase();
   try {
@@ -1204,73 +1823,69 @@ async function saveCalendarView(view) {
   }
 }
 
-async function saveClientName() {
-  const clientName = elements.clientName.value.trim();
-  if (!clientName) throw new Error("Enter a client name.");
-  const next = structuredClone(database);
-  next.clientName = clientName;
-  await persist(next);
-  showToast("Client name saved.");
+async function saveUserSettings() {
+  const name = elements.currentUserName.value.trim();
+  const initials = elements.currentUserInitials.value.trim().toLocaleUpperCase();
+  const reminderHours = parseNumberField(elements.defaultReminderHours.value, "default reminder hours");
+  if (!name) throw new Error("Enter the current user's name.");
+  if (name.length > 120 || !initials || initials.length > 8) {
+    throw new Error("Enter a name and initials (up to 8 characters).");
+  }
+  if (!Number.isInteger(reminderHours) || reminderHours <= 0) {
+    throw new Error("Default reminder hours must be a positive whole number.");
+  }
+  const cutoffStartDay = Number(elements.defaultCutoffStartDay.value);
+  if (![1, 16].includes(cutoffStartDay)) {
+    throw new Error("Choose either the 1st or 16th as the default cutoff start day.");
+  }
+  const cutoffDays = Number(elements.daysPerCutoff.value);
+  if (!Number.isInteger(cutoffDays) || cutoffDays < 1 || cutoffDays > 31) {
+    throw new Error("Days per cutoff must be a whole number from 1 to 31.");
+  }
+  const preferences = {
+    ...userPreferences,
+    currentUser: { name, initials },
+    reminderHours,
+    defaultCutoffStartDay: cutoffStartDay,
+    daysPerCutoff: cutoffDays,
+  };
+  await saveLocalPreference(USER_PREFERENCES_KEY, preferences);
+  currentUserProfile = preferences.currentUser;
+  defaultReminderHours = reminderHours;
+  defaultCutoffStartDay = cutoffStartDay;
+  daysPerCutoff = cutoffDays;
+  userPreferences = preferences;
+  elements.hrScheduleRemindAfterHours.value = String(defaultReminderHours);
+  resetTrackerCutoffDates();
+  if (database) {
+    renderApplication();
+    elements.status.textContent = currentUserProfileLabel();
+  }
+  showToast("Settings saved on this browser.");
 }
 
-async function saveDepartment() {
-  const id = elements.departmentId.value;
-  const name = elements.departmentName.value.trim();
-  if (!name) throw new Error("Enter a department name.");
-  if (database.departments.some((department) => (
-    department.toLocaleLowerCase() === name.toLocaleLowerCase() && department !== id
-  ))) {
-    throw new Error("That department is already configured.");
-  }
-
-  const next = structuredClone(database);
-  if (id) {
-    const index = next.departments.indexOf(id);
-    if (index < 0) throw new Error("The department no longer exists.");
-    next.departments[index] = name;
-    for (const task of next.tasks) {
-      if (task.department === id) task.department = name;
-    }
-    for (const employee of next.clientEmployees) {
-      if (employee.department === id) employee.department = name;
-    }
-  } else {
-    next.departments.push(name);
-  }
-  await persist(next);
-  resetDepartmentForm();
-  showToast(id ? "Department updated." : "Department added.");
+function currentUserProfileLabel() {
+  if (!currentUserProfile.name) return "";
+  return `${currentUserProfile.name} (${currentUserProfile.initials})`;
 }
 
-async function deleteDepartment(name) {
-  if (!database.departments.includes(name)) return;
-  if (
-    database.tasks.some((task) => task.department === name)
-    || database.clientEmployees.some((employee) => employee.department === name)
-  ) {
-    throw new Error("This department is used by tasks or client employees. Reassign them before deleting it.");
-  }
-  if (!window.confirm(`Delete the ${name} department?`)) return;
-  const next = structuredClone(database);
-  next.departments = next.departments.filter((department) => department !== name);
-  await persist(next);
-  resetDepartmentForm();
-  showToast("Department deleted.");
+function isCurrentUserName(name) {
+  return typeof name === "string"
+    && Boolean(currentUserProfile.name)
+    && name.trim().toLocaleLowerCase() === currentUserProfile.name.toLocaleLowerCase();
 }
 
-async function saveCutoffSchedule() {
-  const occurrenceDays = parseCutoffOccurrenceDays(elements.cutoffOccurrenceDays.value);
-  const next = structuredClone(database);
-  next.cutoffOccurrenceDays = occurrenceDays;
-  refreshCutoffSchedule(next);
-  validateDatabase(next);
-  await persist(next);
-  const currentCutoff = getCurrentCutoff();
-  elements.taskCutoff.value = currentCutoff?.id || "";
-  elements.payrollCreditCutoff.value = currentCutoff?.id || "";
-  elements.taskCutoffFilter.value = currentCutoff?.id || "";
-  renderTasks();
-  showToast("Cutoff schedule saved. Existing task and OT cutoff assignments were preserved.");
+function getActiveClientName() {
+  return directoryHandle?.name?.trim() || "HR Operations Handoff";
+}
+
+function renderFolderContext() {
+  const clientName = getActiveClientName();
+  elements.clientTitle.textContent = clientName;
+  document.title = `${clientName} HR Shift Handoff`;
+  elements.selectedFolder.textContent = directoryHandle
+    ? `${directoryHandle.name} / ${DATA_FILE_NAME}`
+    : "No folder selected";
 }
 
 async function setCurrentUser(id) {
@@ -1287,7 +1902,7 @@ async function saveTask({ keepEditing = false } = {}) {
   const saveTime = new Date();
   const now = saveTime.toISOString();
   const currentUser = getCurrentUser();
-  if (!currentUser) throw new Error("Set the current HR user from the HR Employees page first.");
+  if (!currentUser) throw new Error("Set Current User in Settings first.");
 
   const taskId = elements.taskId.value;
   const existing = database.tasks.find((task) => task.id === taskId);
@@ -1748,7 +2363,7 @@ function updateTaskAssigneeLabel() {
   const isReview = elements.taskStatus.value === "for review";
   elements.taskAssigneeLabel.textContent = isReview ? "Reviewer" : "Assigned To";
   elements.handoffHint.textContent = !getCurrentUser()
-    ? "Set the current user from the HR Employees page before recording a task."
+    ? "Set Current User in Settings before recording a task."
     : isReview
       ? "Choose the HR employee who will review this task."
       : "Tasks default to you. You can assign them to any HR employee.";
@@ -1786,10 +2401,13 @@ function renderTaskAssigneeOptions(selectedId = elements.taskAssignee.value) {
 }
 
 async function saveClientEmployee() {
+  if (activeCutoffIsReadOnly()) throw new Error("The selected cutoff is completed and read-only.");
   const employeeName = elements.clientEmployeeName.value.trim();
   const department = elements.clientEmployeeDepartment.value;
+  const position = elements.clientEmployeePosition.value.trim();
   const originalName = elements.clientEmployeeOriginalName.value;
   if (!employeeName) throw new Error("Enter the client employee's name.");
+  if (position.length > 120) throw new Error("Position must be 120 characters or fewer.");
   if (!database.departments.includes(department)) {
     throw new Error("Choose a configured department for the client employee.");
   }
@@ -1809,9 +2427,15 @@ async function saveClientEmployee() {
     const previousName = updated.name;
     updated.name = employeeName;
     updated.department = department;
+    updated.position = position;
     renameClientEmployeeTasks(next.tasks, previousName, employeeName);
+    for (const record of next.employeeCutoffRecords) {
+      if (record.employeeName.toLocaleLowerCase() === previousName.toLocaleLowerCase()) {
+        record.employeeName = employeeName;
+      }
+    }
   } else {
-    next.clientEmployees.push({ name: employeeName, department });
+    next.clientEmployees.push({ name: employeeName, department, position });
   }
   await persist(next);
   resetClientEmployeeForm();
@@ -1820,16 +2444,19 @@ async function saveClientEmployee() {
 }
 
 async function deleteClientEmployee(employeeName) {
+  if (activeCutoffIsReadOnly()) throw new Error("The selected cutoff is completed and read-only.");
   const employee = findClientEmployee(database.clientEmployees, employeeName);
   if (!employee) return;
   if (database.tasks.some((task) => (
     !task.isAdHoc
     && task.employeeName.toLocaleLowerCase() === employee.name.toLocaleLowerCase()
+  )) || database.employeeCutoffRecords.some((record) => (
+    record.employeeName.toLocaleLowerCase() === employee.name.toLocaleLowerCase()
   ))) {
-    throw new Error("This client employee is used by task records and cannot be deleted.");
+    throw new Error("This client employee is used by task or cutoff records and cannot be deleted.");
   }
   if (!window.confirm(
-    `Remove ${employee.name} from the client employee list? Existing task details will be retained.`,
+    `Remove ${employee.name} from the client employee list? Existing task and cutoff details will be retained.`,
   )) return;
 
   const next = structuredClone(database);
@@ -1847,12 +2474,17 @@ function resetClientEmployeeForm() {
   elements.clientEmployeeOriginalName.value = "";
   elements.clientEmployeeName.value = "";
   elements.clientEmployeeDepartment.value = "";
+  elements.clientEmployeePosition.value = "";
   elements.clientEmployeeFormHeading.textContent = "Add Client Employee";
   elements.saveClientEmployeeButton.textContent = "Add Client Employee";
   elements.cancelClientEmployeeEdit.hidden = true;
 }
 
 function addClientEmployee() {
+  if (activeCutoffIsReadOnly()) {
+    showToast("The selected cutoff is completed and read-only.", true);
+    return;
+  }
   showPanel("clientEmployeesPanel");
   resetClientEmployeeForm();
   openClientEmployeeEditor();
@@ -1880,23 +2512,6 @@ function renameClientEmployeeTasks(tasks, previousName, nextName) {
   }
 }
 
-async function saveOvertimeSettings() {
-  const hoursPerWorkday = parseNumberField(elements.overtimeHoursPerWorkday.value, "Hours per workday");
-  const workdaysPerMonth = parseNumberField(elements.overtimeWorkdaysPerMonth.value, "Workdays per month");
-  if (hoursPerWorkday <= 0 || hoursPerWorkday > 24) {
-    throw new Error("Hours per workday must be greater than 0 and no more than 24.");
-  }
-  if (workdaysPerMonth <= 0 || workdaysPerMonth > 31) {
-    throw new Error("Workdays per month must be greater than 0 and no more than 31.");
-  }
-
-  const next = structuredClone(database);
-  next.overtimeSettings.hoursPerWorkday = hoursPerWorkday;
-  next.overtimeSettings.workdaysPerMonth = workdaysPerMonth;
-  await persist(next);
-  showToast("Overtime rate conversion saved. Existing task amounts were not changed.");
-}
-
 async function deleteEmployee(id) {
   const employee = database.employees.find((person) => person.id === id);
   if (!employee) return;
@@ -1909,12 +2524,15 @@ async function deleteEmployee(id) {
     || (typeof task.updatedBy === "string" && task.updatedBy.toLocaleLowerCase() === employeeName)
     || task.statusHistory.some((entry) => entry.changedBy.toLocaleLowerCase() === employeeName)
   ));
+  const hasHrLogReferences = database.hrOvertimeLogs.some((log) => log.employeeId === id)
+    || database.hrScheduleRequests.some((request) => request.employeeId === id);
   if (
     database.currentUserId === id
     || database.shifts.some((shift) => shift.employeeId === id)
     || hasTaskReferences
+    || hasHrLogReferences
   ) {
-    throw new Error("This HR employee is used by the current-user setting, a task, or a dated shift and cannot be deleted.");
+    throw new Error("This HR employee is used by the current-user setting, a task, dated shift, or HR log and cannot be deleted.");
   }
   if (!window.confirm(`Delete ${fullName(employee)}?`)) return;
 
@@ -2008,45 +2626,6 @@ async function moveShift(id, dateValue, templateId) {
   showToast("Shift date and time updated.");
 }
 
-async function saveShiftTemplate() {
-  const id = elements.shiftTemplateId.value;
-  const startTime = elements.templateStartTime.value;
-  const endTime = elements.templateEndTime.value;
-  if (!isValidTime(startTime) || !isValidTime(endTime) || startTime === endTime) {
-    throw new Error("Enter different, valid start and end times.");
-  }
-  if (database.shiftTemplates.some((template) => (
-    template.id !== id && template.startTime === startTime && template.endTime === endTime
-  ))) {
-    throw new Error("That allowed shift time is already in the list.");
-  }
-
-  const next = structuredClone(database);
-  const template = { id: id || newId(), startTime, endTime };
-  const existingIndex = next.shiftTemplates.findIndex((item) => item.id === id);
-  if (id && existingIndex < 0) throw new Error("The allowed shift time no longer exists.");
-  if (existingIndex >= 0) next.shiftTemplates[existingIndex] = template;
-  else next.shiftTemplates.push(template);
-
-  await persist(next);
-  resetShiftTemplateForm();
-  showToast(id ? "Allowed shift time updated." : "Allowed shift time added.");
-}
-
-async function deleteShiftTemplate(id) {
-  const template = database.shiftTemplates.find((item) => item.id === id);
-  if (!template) return;
-  if (database.shifts.some((shift) => getShiftTemplateForCalendar(shift)?.id === id)) {
-    throw new Error("This shift time is used by dated shifts and cannot be deleted.");
-  }
-  if (!window.confirm(`Remove ${formatShiftTemplate(template)} from allowed shift times?`)) return;
-  const next = structuredClone(database);
-  next.shiftTemplates = next.shiftTemplates.filter((item) => item.id !== id);
-  await persist(next);
-  resetShiftTemplateForm();
-  showToast("Allowed shift time removed. Existing dated shifts were retained.");
-}
-
 async function deleteShift(id) {
   const shift = database.shifts.find((item) => item.id === id);
   if (!shift) return;
@@ -2062,33 +2641,1839 @@ async function deleteShift(id) {
 }
 
 function renderApplication() {
-  elements.clientTitle.textContent = database.clientName || DEFAULT_CLIENT_NAME;
-  elements.clientName.value = database.clientName || DEFAULT_CLIENT_NAME;
-  elements.cutoffOccurrenceDays.value = database.cutoffOccurrenceDays.join(",");
-  elements.overtimeHoursPerWorkday.value = database.overtimeSettings.hoursPerWorkday;
-  elements.overtimeWorkdaysPerMonth.value = database.overtimeSettings.workdaysPerMonth;
-  elements.selectedFolder.textContent = `${directoryHandle.name} / ${DATA_FILE_NAME}`;
+  renderFolderContext();
   if (!elements.shiftDate.value) {
     elements.shiftDate.value = toLocalDateInput(new Date());
   }
   renderCurrentUser();
   renderDepartmentOptions();
   renderClientEmployeeOptions();
-  renderClientEmployeeList();
   renderEmployeeOptions();
-  renderEmployeeList();
-  renderDepartmentList();
   renderCutoffOptions();
   restoreTaskFilterState();
-  renderCutoffList();
+  renderCutoffTracker();
+  renderDepartmentList();
+  renderClientEmployeeList();
+  renderMyHrLog();
+  renderResignedEmployees();
+  renderHandoffPreview();
   renderShiftTemplateOptions();
-  renderShiftTemplateList();
   renderShiftCalendar();
-  renderSetupGuide();
   renderOvertimeFields();
   updateTaskFormMode();
   renderTaskAssigneeOptions(elements.taskId.value ? elements.taskAssignee.value : "");
   renderTasks();
+}
+
+async function createTrackerCutoff() {
+  const startDate = elements.trackerCutoffStart.value;
+  const endDate = elements.trackerCutoffEnd.value;
+  if (!isValidDateOnly(startDate) || !isValidDateOnly(endDate) || startDate > endDate) {
+    throw new Error("Enter a valid cutoff start date and an end date on or after it.");
+  }
+  const existingCycle = database.cutoffCycles.find((cycle) => (
+    cycle.startDate === startDate && cycle.endDate === endDate
+  ));
+  if (existingCycle) {
+    const next = structuredClone(database);
+    const cycle = next.cutoffCycles.find((item) => item.id === existingCycle.id);
+    const records = next.employeeCutoffRecords.filter((record) => record.cutoffId === cycle.id);
+    const rosterNames = new Set(records.map((record) => record.employeeName.toLocaleLowerCase()));
+    const resignedNames = new Set(next.resignedEmployees.map((record) => (
+      record.employeeName.toLocaleLowerCase()
+    )));
+    const missingEmployees = isCutoffCompleted(cycle) ? [] : next.clientEmployees.filter((employee) => (
+      !resignedNames.has(employee.name.toLocaleLowerCase())
+      && !rosterNames.has(employee.name.toLocaleLowerCase())
+    ));
+    next.employeeCutoffRecords.push(...missingEmployees.map((employee) => (
+      createEmployeeCutoffRecord(employee, cycle.id)
+    )));
+    if (missingEmployees.length) {
+      validateDatabase(next);
+      await persist(next);
+    }
+    selectedTrackerCutoffId = cycle.id;
+    resetTrackerCutoffDates();
+    renderCutoffTracker();
+    renderClientEmployeeList();
+    renderMyHrLog();
+    renderHandoffPreview();
+    showToast(isCutoffCompleted(cycle)
+      ? "This cutoff already exists and is completed. Selected it in read-only mode."
+      : missingEmployees.length
+      ? `This cutoff already exists. Selected it and added ${missingEmployees.length} roster employee${missingEmployees.length === 1 ? "" : "s"}; existing checklist progress was preserved.`
+      : "This cutoff already exists. Selected it; existing checklist progress was preserved.");
+    return;
+  }
+
+  const next = structuredClone(database);
+  const sourceCycle = next.cutoffCycles.find((cycle) => cycle.id === selectedTrackerCutoffId);
+  const sourceRecords = sourceCycle
+    ? next.employeeCutoffRecords.filter((record) => record.cutoffId === sourceCycle.id)
+    : [];
+  const resignedNames = new Set(next.resignedEmployees.map((record) => (
+    record.employeeName.toLocaleLowerCase()
+  )));
+  const currentRoster = next.clientEmployees.filter((employee) => (
+    !resignedNames.has(employee.name.toLocaleLowerCase())
+  ));
+  const roster = next.clientEmployees.length
+    ? currentRoster.map((employee) => {
+      const sourceRecord = sourceRecords.find((record) => (
+        record.employeeName.toLocaleLowerCase() === employee.name.toLocaleLowerCase()
+      ));
+      return {
+        ...employee,
+        position: employee.position || sourceRecord?.position || "",
+      };
+    })
+    : sourceRecords.filter((record) => (
+      !resignedNames.has(record.employeeName.toLocaleLowerCase())
+    )).map((record) => ({
+      name: record.employeeName,
+      department: "",
+      position: record.position || "",
+    }));
+  const name = formatTrackerCutoffName(startDate, endDate);
+  if (!window.confirm(
+    `Create ${name} by cloning the selected roster? The new cutoff checklist and handoff notes will start reset; existing cutoffs will be kept.`,
+  )) return;
+  const cycle = {
+    id: `tracker-${newId()}`,
+    name,
+    startDate,
+    endDate,
+    completedAt: null,
+  };
+  next.cutoffCycles.push(cycle);
+  next.employeeCutoffRecords.push(...roster.map((employee) => (
+    createEmployeeCutoffRecord(employee, cycle.id)
+  )));
+  validateDatabase(next);
+  await persist(next);
+  selectedTrackerCutoffId = cycle.id;
+  resetTrackerCutoffDates();
+  renderCutoffTracker();
+  renderClientEmployeeList();
+  renderMyHrLog();
+  renderHandoffPreview();
+  showToast(`Cutoff cycle created with ${roster.length} employees and reset checklist items.`);
+}
+
+function formatTrackerCutoffName(startDate, endDate) {
+  const startDateObject = new Date(`${startDate}T00:00:00`);
+  const endDateObject = new Date(`${endDate}T00:00:00`);
+  const dateOptions = { month: "short", day: "numeric" };
+  const start = new Intl.DateTimeFormat(undefined, dateOptions).format(startDateObject);
+  const end = new Intl.DateTimeFormat(undefined, dateOptions).format(endDateObject);
+  const startYear = startDateObject.getFullYear();
+  const endYear = endDateObject.getFullYear();
+  if (startDate === endDate) return `${start}, ${startYear}`;
+  if (startYear === endYear) return `${start} – ${end}, ${endYear}`;
+  return `${start}, ${startYear} – ${end}, ${endYear}`;
+}
+
+function isCutoffCompleted(cycle) {
+  return Boolean(cycle?.completedAt);
+}
+
+function activeCutoffIsReadOnly() {
+  return isCutoffCompleted(
+    database?.cutoffCycles.find((cycle) => cycle.id === selectedTrackerCutoffId),
+  );
+}
+
+async function resetSelectedCutoffTracking() {
+  const cycle = database.cutoffCycles.find((item) => item.id === selectedTrackerCutoffId);
+  if (!cycle) throw new Error("Choose a cutoff cycle before resetting employee tracking.");
+  if (isCutoffCompleted(cycle)) {
+    throw new Error("Reopen the completed cutoff before resetting employee tracking.");
+  }
+  const records = database.employeeCutoffRecords.filter((record) => record.cutoffId === cycle.id);
+  if (!records.length) {
+    showToast("There are no employee entries to reset for this cutoff.");
+    return;
+  }
+  if (!currentUserProfile.name) {
+    throw new Error("Set Current User in Settings before resetting employee tracking.");
+  }
+  const cutoffLabel = formatTrackerCutoffName(cycle.startDate, cycle.endDate);
+  if (!window.confirm(
+    `Reset employee tracking for ${cutoffLabel}? Employee names and roster details will be kept. Checklist flags, sick dates, completion states, attention flags, and handoff notes will be cleared.`,
+  )) {
+    return;
+  }
+
+  const next = structuredClone(database);
+  const updatedAt = new Date().toISOString();
+  for (const record of next.employeeCutoffRecords) {
+    if (record.cutoffId !== cycle.id) continue;
+    record.checks = { btw: false, absent: false, leave: false, dtr: false, ot: false };
+    record.sickDates = [];
+    record.completed = false;
+    record.needsAttention = false;
+    record.handoffNote = "";
+    record.updatedAt = updatedAt;
+    record.processedBy = currentUserProfileLabel();
+  }
+  validateDatabase(next);
+  await persist(next);
+  showToast(`Employee tracking reset for ${cutoffLabel}; roster entries were kept.`);
+}
+
+async function completeVisibleTrackerEmployees() {
+  const cycle = database.cutoffCycles.find((item) => item.id === selectedTrackerCutoffId);
+  if (!cycle) throw new Error("Choose a cutoff cycle before completing employees.");
+  if (isCutoffCompleted(cycle)) {
+    throw new Error("The selected cutoff is completed and read-only.");
+  }
+  const visibleRecords = getFilteredTrackerRecords(cycle);
+  if (!visibleRecords.length) {
+    showToast("No visible employee records to complete.");
+    return;
+  }
+  const incompleteRecords = visibleRecords.filter((record) => !record.completed);
+  const awaitingBtw = incompleteRecords.filter((record) => (
+    record.sickDates.length > 0 && !record.checks.btw
+  ));
+  const recordsToComplete = incompleteRecords.filter((record) => !awaitingBtw.includes(record));
+  if (!recordsToComplete.length) {
+    showToast(awaitingBtw.length
+      ? `${awaitingBtw.length} employee${awaitingBtw.length === 1 ? "" : "s"} skipped; complete BTW first.`
+      : "All visible employees are already completed.");
+    return;
+  }
+  if (!currentUserProfile.name) {
+    throw new Error("Set Current User in Settings before updating cutoff records.");
+  }
+  const alreadyCompleted = visibleRecords.length - incompleteRecords.length;
+  const confirmation = [
+    `Mark ${recordsToComplete.length} of ${visibleRecords.length} visible employee${visibleRecords.length === 1 ? "" : "s"} as completed?`,
+    "DTR will be checked automatically for each employee completed.",
+    `${awaitingBtw.length} awaiting BTW will be skipped; ${alreadyCompleted} already completed will remain unchanged.`,
+  ].join("\n\n");
+  if (!window.confirm(confirmation)) return;
+
+  const next = structuredClone(database);
+  const updatedAt = new Date().toISOString();
+  for (const record of next.employeeCutoffRecords) {
+    if (!recordsToComplete.some((target) => (
+      target.cutoffId === record.cutoffId && target.employeeName === record.employeeName
+    ))) {
+      continue;
+    }
+    record.completed = true;
+    record.checks.dtr = true;
+    record.updatedAt = updatedAt;
+    record.processedBy = currentUserProfileLabel();
+  }
+  validateDatabase(next);
+  await persist(next);
+  showToast(`Marked ${recordsToComplete.length} employee${recordsToComplete.length === 1 ? "" : "s"} completed.${awaitingBtw.length ? ` ${awaitingBtw.length} skipped while awaiting BTW.` : ""}`);
+}
+
+async function deleteSelectedTrackerCutoff() {
+  const cycle = database.cutoffCycles.find((item) => item.id === selectedTrackerCutoffId);
+  if (!cycle) throw new Error("Choose a cutoff cycle before deleting it.");
+  const employeeRecordCount = database.employeeCutoffRecords.filter(
+    (record) => record.cutoffId === cycle.id,
+  ).length;
+  const overtimeEntries = database.hrOtEntries.filter((entry) => entry.cutoffId === cycle.id);
+  const label = formatTrackerCutoffName(cycle.startDate, cycle.endDate);
+  const confirmation = [
+    `Delete cutoff ${label}?`,
+    `This permanently deletes the selected cutoff and ${employeeRecordCount} existing employee checklist record${employeeRecordCount === 1 ? "" : "s"}.`,
+    `${overtimeEntries.length} rendered OT entr${overtimeEntries.length === 1 ? "y will" : "ies will"} be kept but unassigned from this cutoff. Schedule items will be kept.`,
+  ].join("\n\n");
+  if (!window.confirm(confirmation)) return;
+
+  const next = structuredClone(database);
+  next.cutoffCycles = next.cutoffCycles.filter((item) => item.id !== cycle.id);
+  next.employeeCutoffRecords = next.employeeCutoffRecords.filter(
+    (record) => record.cutoffId !== cycle.id,
+  );
+  next.hrOtEntries = next.hrOtEntries.map((entry) => (
+    entry.cutoffId === cycle.id ? { ...entry, cutoffId: null } : entry
+  ));
+  validateDatabase(next);
+  await persist(next);
+  showToast(`${label} deleted with its employee checklist entries.`);
+}
+
+async function unmarkTrackerCutoffCompleted(cycleId) {
+  const cycle = database.cutoffCycles.find((item) => item.id === cycleId);
+  if (!cycle) throw new Error("The selected cutoff is no longer available.");
+  if (!isCutoffCompleted(cycle)) return;
+  const next = structuredClone(database);
+  next.cutoffCycles.find((item) => item.id === cycleId).completedAt = null;
+  validateDatabase(next);
+  await persist(next);
+  showToast(`${formatTrackerCutoffName(cycle.startDate, cycle.endDate)} reopened for editing.`);
+}
+
+function getTrackerCutoffForDate(date) {
+  if (!isValidDateOnly(date)) return null;
+  return database.cutoffCycles
+    .filter((cycle) => cycle.startDate <= date && date <= cycle.endDate)
+    .sort((a, b) => b.startDate.localeCompare(a.startDate))[0] || null;
+}
+
+function isOtDateReadOnly(date) {
+  return database.cutoffCycles.some((cycle) => (
+    isCutoffCompleted(cycle) && cycle.startDate <= date && date <= cycle.endDate
+  ));
+}
+
+function isOtEntryReadOnly(entry) {
+  return (Boolean(entry.cutoffId)
+      && isCutoffCompleted(database.cutoffCycles.find((cycle) => cycle.id === entry.cutoffId)))
+    || isOtDateReadOnly(entry.date);
+}
+
+function getDefaultTrackerCutoffStartDate(now = new Date()) {
+  return toLocalDateInput(new Date(now.getFullYear(), now.getMonth(), defaultCutoffStartDay));
+}
+
+function updateCutoffEndFromStart() {
+  const startDate = elements.trackerCutoffStart.value;
+  if (!isValidDateOnly(startDate)) return;
+  const [year, month, day] = startDate.split("-").map(Number);
+  const monthEnd = new Date(year, month, 0).getDate();
+  const endDay = daysPerCutoff === 15 && day === 1
+    ? 15
+    : daysPerCutoff === 15 && day === 16
+      ? monthEnd
+      : Math.min(day + daysPerCutoff - 1, monthEnd);
+  elements.trackerCutoffEnd.value = toLocalDateInput(new Date(year, month - 1, endDay));
+}
+
+function resetTrackerCutoffDates() {
+  elements.trackerCutoffStart.value = getDefaultTrackerCutoffStartDate();
+  updateCutoffEndFromStart();
+}
+
+async function markTrackerCutoffCompleted() {
+  const cycle = database.cutoffCycles.find((item) => item.id === selectedTrackerCutoffId);
+  if (!cycle) throw new Error("Choose a cutoff cycle before marking it completed.");
+  if (isCutoffCompleted(cycle)) return;
+  cutoffCompletionPendingId = cycle.id;
+  const records = database.employeeCutoffRecords.filter((record) => record.cutoffId === cycle.id);
+  const completedRecords = records.filter(isCutoffEntryComplete);
+  const incompleteRecords = records.filter((record) => !isCutoffEntryComplete(record));
+  const otHours = database.hrOtEntries
+    .filter((entry) => entry.cutoffId === cycle.id)
+    .reduce((total, entry) => total + entry.hours, 0);
+  const pendingScheduleItems = database.hrScheduleItems
+    .filter((item) => (
+      isScheduleReminderOverdue(item)
+      && cycle.startDate <= item.date
+      && item.date <= cycle.endDate
+    ))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const summary = elements.cutoffCompletionSummary;
+  summary.replaceChildren(
+    makeElement("p", "", `Cutoff range: ${formatTrackerCutoffName(cycle.startDate, cycle.endDate)}`),
+    makeElement(
+      "p",
+      "",
+      `Completed employees: ${completedRecords.length} of ${records.length}. Incomplete: ${incompleteRecords.length}.`,
+    ),
+    makeElement("p", "", `Total rendered OT: ${otHours.toFixed(2)} hours`),
+  );
+  if (incompleteRecords.length) {
+    summary.append(makeElement(
+      "p",
+      "",
+      `Still incomplete: ${incompleteRecords.map((record) => record.employeeName).join(", ")}`,
+    ));
+  }
+  const followUpHeading = makeElement(
+    "p",
+    "",
+    `Overdue pending schedule follow-ups: ${pendingScheduleItems.length}`,
+  );
+  summary.append(followUpHeading);
+  if (pendingScheduleItems.length) {
+    const list = makeElement("ul", "cutoff-completion-follow-ups");
+    for (const item of pendingScheduleItems) {
+      const overdueLabel = isScheduleReminderOverdue(item) ? " · follow-up overdue" : "";
+      list.append(makeElement(
+        "li",
+        "",
+        `${item.date} — ${scheduleRequestLabel(item.requestType)}${item.shiftLabel ? ` · ${item.shiftLabel}` : ""}${overdueLabel}`,
+      ));
+    }
+    summary.append(list);
+  }
+  elements.cutoffCompletionDialog.showModal();
+}
+
+function closeCutoffCompletionDialog() {
+  const pendingCycle = database?.cutoffCycles.find((item) => item.id === cutoffCompletionPendingId);
+  elements.completeCutoffCheckbox.checked = isCutoffCompleted(pendingCycle);
+  cutoffCompletionPendingId = "";
+  if (elements.cutoffCompletionDialog.open) elements.cutoffCompletionDialog.close();
+}
+
+async function confirmTrackerCutoffCompleted() {
+  const cycle = database.cutoffCycles.find((item) => item.id === cutoffCompletionPendingId);
+  if (!cycle) throw new Error("The cutoff selected for completion is no longer available.");
+  if (isCutoffCompleted(cycle)) {
+    closeCutoffCompletionDialog();
+    return;
+  }
+  const next = structuredClone(database);
+  const nextCycle = next.cutoffCycles.find((item) => item.id === cycle.id);
+  nextCycle.completedAt = new Date().toISOString();
+  validateDatabase(next);
+  await persist(next);
+  closeCutoffCompletionDialog();
+  const label = formatTrackerCutoffName(cycle.startDate, cycle.endDate);
+  showToast(`${label} marked completed and made read-only.`);
+}
+
+function createActiveCutoffBackup(cutoff) {
+  return {
+    format: CUTOFF_BACKUP_FORMAT,
+    version: CUTOFF_BACKUP_VERSION,
+    clientName: getActiveClientName(),
+    exportedAt: new Date().toISOString(),
+    cutoff: structuredClone(cutoff),
+    employeeCutoffRecords: structuredClone(database.employeeCutoffRecords.filter((record) => (
+      record.cutoffId === cutoff.id
+    ))),
+    hrOtEntries: structuredClone(database.hrOtEntries.filter((entry) => (
+      entry.cutoffId === cutoff.id
+    ))),
+    hrScheduleItems: structuredClone(database.hrScheduleItems.filter((item) => (
+      cutoff.startDate <= item.date && item.date <= cutoff.endDate
+    ))),
+  };
+}
+
+async function exportActiveCutoffBackup() {
+  const cutoff = database.cutoffCycles.find((cycle) => cycle.id === selectedTrackerCutoffId);
+  if (!cutoff) throw new Error("Choose an active cutoff before exporting a backup.");
+  const backup = createActiveCutoffBackup(cutoff);
+  const filename = `hr-shift-handoff-${cutoff.startDate}-${cutoff.endDate}.json`;
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(`Backup for ${cutoff.name} exported.`);
+}
+
+async function importActiveCutoffBackup(file) {
+  try {
+    const activeCutoff = database.cutoffCycles.find((cycle) => cycle.id === selectedTrackerCutoffId);
+    if (!activeCutoff) throw new Error("Choose an active cutoff before importing a backup.");
+    if (isCutoffCompleted(activeCutoff)) {
+      throw new Error("This cutoff is completed and read-only; its backup cannot be imported.");
+    }
+    const contents = await file.text();
+    let backup;
+    try {
+      backup = JSON.parse(contents);
+    } catch {
+      throw new Error("The selected file is not valid JSON.");
+    }
+    if (
+      !backup
+      || backup.format !== CUTOFF_BACKUP_FORMAT
+      || backup.version !== CUTOFF_BACKUP_VERSION
+      || backup.clientName !== getActiveClientName()
+      || !backup.cutoff
+      || typeof backup.cutoff.id !== "string"
+      || backup.cutoff.startDate !== activeCutoff.startDate
+      || backup.cutoff.endDate !== activeCutoff.endDate
+      || !Array.isArray(backup.employeeCutoffRecords)
+      || !Array.isArray(backup.hrOtEntries)
+      || !Array.isArray(backup.hrScheduleItems)
+    ) {
+      throw new Error("This backup does not match the active cutoff or client.");
+    }
+    if (
+      !backup.employeeCutoffRecords.every((record) => (
+        record && typeof record === "object" && !Array.isArray(record)
+        && record.cutoffId === backup.cutoff.id
+      ))
+      || !backup.hrOtEntries.every((entry) => (
+        entry && typeof entry === "object" && !Array.isArray(entry)
+        && entry.cutoffId === backup.cutoff.id
+      ))
+      || !backup.hrScheduleItems.every((item) => (
+        item && typeof item === "object" && !Array.isArray(item)
+        && typeof item.date === "string"
+        && item.date >= activeCutoff.startDate && item.date <= activeCutoff.endDate
+      ))
+    ) {
+      throw new Error("The backup contains records outside its cutoff snapshot.");
+    }
+
+    const next = structuredClone(database);
+    const employeeRecordCount = next.employeeCutoffRecords.filter((record) => (
+      record.cutoffId === activeCutoff.id
+    )).length;
+    const overtimeEntryCount = next.hrOtEntries.filter((entry) => (
+      entry.cutoffId === activeCutoff.id
+    )).length;
+    const scheduleItemCount = next.hrScheduleItems.filter((item) => (
+      activeCutoff.startDate <= item.date && item.date <= activeCutoff.endDate
+    )).length;
+    const employeeRecords = backup.employeeCutoffRecords.map((record) => ({
+      ...record,
+      cutoffId: activeCutoff.id,
+      processedBy: typeof record.processedBy === "string" ? record.processedBy : "",
+    }));
+    const overtimeEntries = backup.hrOtEntries.map((entry) => ({
+      ...entry,
+      cutoffId: activeCutoff.id,
+    }));
+    const retainedOtIds = new Set(next.hrOtEntries
+      .filter((entry) => entry.cutoffId !== activeCutoff.id)
+      .map((entry) => entry.id));
+    if (overtimeEntries.some((entry) => retainedOtIds.has(entry.id))) {
+      throw new Error("The backup contains an OT entry ID already used by another cutoff.");
+    }
+    const retainedScheduleIds = new Set(next.hrScheduleItems
+      .filter((item) => item.date < activeCutoff.startDate || item.date > activeCutoff.endDate)
+      .map((item) => item.id));
+    if (backup.hrScheduleItems.some((item) => retainedScheduleIds.has(item.id))) {
+      throw new Error("The backup contains a schedule item ID already used outside this cutoff.");
+    }
+
+    next.employeeCutoffRecords = next.employeeCutoffRecords
+      .filter((record) => record.cutoffId !== activeCutoff.id)
+      .concat(employeeRecords);
+    next.hrOtEntries = next.hrOtEntries
+      .filter((entry) => entry.cutoffId !== activeCutoff.id)
+      .concat(overtimeEntries);
+    next.hrScheduleItems = next.hrScheduleItems
+      .filter((item) => item.date < activeCutoff.startDate || item.date > activeCutoff.endDate)
+      .concat(structuredClone(backup.hrScheduleItems));
+    validateDatabase(next);
+    const formatCount = (count, singular, plural) => `${count} ${count === 1 ? singular : plural}`;
+    const confirmImport = window.confirm(
+      `Import the ${activeCutoff.name} backup? This replaces ${formatCount(employeeRecordCount, "employee record", "employee records")}, ${formatCount(overtimeEntryCount, "OT entry", "OT entries")}, and ${formatCount(scheduleItemCount, "schedule item", "schedule items")} for this cutoff. Other cutoff data will be kept.`,
+    );
+    if (!confirmImport) {
+      showToast("Backup import cancelled.");
+      return;
+    }
+    await persist(next);
+    showToast(`Backup for ${activeCutoff.name} imported.`);
+  } finally {
+    elements.cutoffBackupFile.value = "";
+  }
+}
+
+function renderCutoffTracker() {
+  if (!database) return;
+  const cycles = [...database.cutoffCycles].sort((a, b) => (
+    b.startDate.localeCompare(a.startDate) || a.name.localeCompare(b.name)
+  ));
+  elements.trackerCutoffSelect.replaceChildren(
+    new Option(cycles.length ? "Choose a Cutoff Cycle" : "No cutoff cycles", ""),
+    ...cycles.map((cycle) => new Option(
+      `${formatTrackerCutoffName(cycle.startDate, cycle.endDate)}${isCutoffCompleted(cycle) ? " · Completed" : ""}`,
+      cycle.id,
+    )),
+  );
+  elements.trackerCutoffSelect.disabled = cycles.length === 0;
+  if (!cycles.some((cycle) => cycle.id === selectedTrackerCutoffId)) {
+    const today = toLocalDateInput(new Date());
+    selectedTrackerCutoffId = cycles.find((cycle) => (
+      cycle.startDate <= today && today <= cycle.endDate
+    ))?.id || cycles[0]?.id || "";
+  }
+  elements.trackerCutoffSelect.value = selectedTrackerCutoffId;
+  if (!elements.trackerCutoffStart.value) resetTrackerCutoffDates();
+  elements.trackerEmployeeList.replaceChildren();
+  const cycle = cycles.find((item) => item.id === selectedTrackerCutoffId);
+  const readOnly = isCutoffCompleted(cycle);
+  elements.cutoffReadOnlyBadge.hidden = !readOnly;
+  elements.completeCutoffCheckbox.checked = readOnly;
+  elements.completeCutoffCheckbox.disabled = !cycle;
+  elements.completeVisibleTrackerEmployeesButton.disabled = !cycle || readOnly;
+  elements.resetTrackerCutoffButton.disabled = !cycle || readOnly;
+  elements.deleteTrackerCutoffButton.disabled = !cycle;
+  elements.exportCutoffBackupButton.disabled = !cycle;
+  elements.importCutoffBackupButton.disabled = !cycle;
+  if (!cycle) {
+    elements.trackerCompletionCount.textContent = "Completed employees: 0 of 0";
+    elements.trackerEmployeeList.append(emptyMessage("No cutoff cycle is available yet."));
+    return;
+  }
+
+  const cycleRecords = database.employeeCutoffRecords.filter((record) => (
+    record.cutoffId === cycle.id
+  ));
+  const cycleTotal = cycleRecords.length;
+  const entries = getFilteredTrackerRecords(cycle);
+  elements.completeVisibleTrackerEmployeesButton.disabled = readOnly || entries.length === 0;
+  const completed = entries.filter(isCutoffEntryComplete).length;
+  elements.trackerCompletionCount.textContent = `Completed employees: ${completed} of ${entries.length}`;
+  if (!entries.length) {
+    elements.trackerEmployeeList.append(emptyMessage(
+      cycleTotal
+        ? "No employees match these filters."
+        : "This cutoff has no employees. Create the next cycle from a populated roster.",
+    ));
+    return;
+  }
+
+  for (const entry of entries) {
+    const card = recordCard();
+    card.classList.add("tracker-employee-card");
+    if (isCutoffEntryComplete(entry)) card.classList.add("is-completed");
+    const sickDatesReadOnly = readOnly || cycle.id !== selectedTrackerCutoffId;
+    const heading = makeElement("div", "task-card-heading");
+    heading.append(makeElement("strong", "tracker-employee-name", entry.employeeName));
+    const rosterEmployee = findClientEmployee(database.clientEmployees, entry.employeeName);
+    const position = rosterEmployee?.position || entry.position;
+    if (position) heading.append(makeElement("span", "client-employee-position", position));
+    heading.append(makeElement(
+      "span",
+      "client-employee-department",
+      rosterEmployee?.department || "No department",
+    ));
+    card.append(heading);
+    const sickSectionKey = `${cycle.id}\u0000${entry.employeeName}`;
+    const sickDetails = makeElement("details", "tracker-sick-details");
+    sickDetails.open = openTrackerSickSections.has(sickSectionKey);
+    sickDetails.addEventListener("toggle", () => {
+      if (sickDetails.open) openTrackerSickSections.add(sickSectionKey);
+      else openTrackerSickSections.delete(sickSectionKey);
+    });
+    sickDetails.append(makeElement(
+      "summary",
+      "",
+      `Sick dates (${entry.sickDates.length})`,
+    ));
+    const sickFields = makeElement("div", "tracker-sick-fields");
+    for (let index = 0; index <= entry.sickDates.length; index += 1) {
+      const sickDate = makeElement("input", "tracker-sick-date");
+      sickDate.type = "date";
+      sickDate.value = entry.sickDates[index] || "";
+      sickDate.min = cycle.startDate;
+      sickDate.max = cycle.endDate;
+      sickDate.disabled = sickDatesReadOnly;
+      sickDate.dataset.trackerCutoffId = cycle.id;
+      sickDate.dataset.trackerEmployee = entry.employeeName;
+      sickDate.dataset.trackerField = "sickDate";
+      sickDate.dataset.sickDateIndex = String(index);
+      const row = makeElement("div", "tracker-sick-date-row");
+      row.append(sickDate);
+      if (index < entry.sickDates.length && !sickDatesReadOnly) {
+        const deleteButton = makeButton(
+          "\u00d7",
+          "icon-button tracker-delete-sick-date",
+          () => runSafely(() => removeTrackerSickDate(cycle.id, entry.employeeName, index)),
+        );
+        deleteButton.setAttribute("aria-label", `Delete sick date ${entry.sickDates[index]}`);
+        deleteButton.title = `Delete sick date ${entry.sickDates[index]}`;
+        row.append(deleteButton);
+      }
+      const sickLabel = makeElement(
+        "label",
+        "tracker-sick-field",
+        index < entry.sickDates.length ? `Sick date ${index + 1}` : "Add sick date",
+      );
+      sickLabel.append(row);
+      sickFields.append(sickLabel);
+    }
+    sickDetails.append(sickFields);
+    card.append(sickDetails);
+
+    const checks = makeElement("div", "tracker-checks");
+    const checklist = [
+      ["absent", "Absent"],
+      ["leave", "Leave"],
+      ["dtr", "DTR"],
+      ["ot", "OT"],
+    ];
+    if (entry.sickDates.length) checklist.unshift(["btw", "BTW"]);
+    for (const [checkName, labelText] of checklist) {
+      const input = makeElement("input", "");
+      input.type = "checkbox";
+      input.checked = entry.checks[checkName];
+      input.disabled = readOnly;
+      input.title = checkName === "btw" ? "Back to Work form" : labelText;
+      input.dataset.trackerCutoffId = cycle.id;
+      input.dataset.trackerEmployee = entry.employeeName;
+      input.dataset.trackerField = "check";
+      input.dataset.checkName = checkName;
+      const label = makeElement(
+        "label",
+        `checkbox-label tracker-check${checkName === "btw" ? " tracker-btw-check" : ""}`,
+        labelText,
+      );
+      label.prepend(input);
+      checks.append(label);
+    }
+    card.append(checks);
+
+    const completedInput = makeElement("input", "");
+    completedInput.type = "checkbox";
+    completedInput.checked = entry.completed;
+    completedInput.disabled = readOnly || (entry.sickDates.length > 0 && !entry.checks.btw);
+    completedInput.dataset.trackerCutoffId = cycle.id;
+    completedInput.dataset.trackerEmployee = entry.employeeName;
+    completedInput.dataset.trackerField = "completed";
+    const completedLabel = makeElement(
+      "label",
+      "checkbox-label tracker-completed",
+      "Mark as Completed",
+    );
+    completedLabel.prepend(completedInput);
+    card.append(completedLabel);
+
+    const attentionInput = makeElement("input", "");
+    attentionInput.type = "checkbox";
+    attentionInput.checked = entry.needsAttention;
+    attentionInput.disabled = readOnly;
+    attentionInput.dataset.trackerCutoffId = cycle.id;
+    attentionInput.dataset.trackerEmployee = entry.employeeName;
+    attentionInput.dataset.trackerField = "needsAttention";
+    const attentionLabel = makeElement(
+      "label",
+      "checkbox-label tracker-attention",
+      "Needs Attention / Blocked",
+    );
+    attentionLabel.prepend(attentionInput);
+    card.append(attentionLabel);
+
+    const note = makeElement("textarea", "tracker-note");
+    note.value = entry.handoffNote;
+    note.disabled = readOnly;
+    note.maxLength = 500;
+    note.rows = 2;
+    note.placeholder = "Short handoff note";
+    note.setAttribute("aria-label", `Handoff note for ${entry.employeeName}`);
+    note.dataset.trackerCutoffId = cycle.id;
+    note.dataset.trackerEmployee = entry.employeeName;
+    note.dataset.trackerField = "handoffNote";
+    card.append(note);
+    const processedBy = entry.processedBy || "Not recorded";
+    card.append(makeElement(
+      "p",
+      "record-meta tracker-updated",
+      `Updated ${formatDateTime(entry.updatedAt)} · Processed by ${processedBy}`,
+    ));
+    elements.trackerEmployeeList.append(card);
+  }
+}
+
+function getFilteredTrackerRecords(cycle) {
+  const filter = elements.trackerStatusFilter.value;
+  const search = elements.trackerEmployeeSearch.value.trim().toLocaleLowerCase();
+  const department = elements.trackerDepartmentFilter.value;
+  return database.employeeCutoffRecords.filter((record) => {
+    if (record.cutoffId !== cycle.id) return false;
+    if (filter === "incomplete" && isCutoffEntryComplete(record)) return false;
+    if (filter === "attention" && !hasCutoffAttention(record)) return false;
+    if (filter === "sick" && record.sickDates.length === 0) return false;
+    if (!record.employeeName.toLocaleLowerCase().includes(search)) return false;
+    return !department || findClientEmployee(database.clientEmployees, record.employeeName)?.department === department;
+  }).sort((a, b) => a.employeeName.localeCompare(b.employeeName));
+}
+
+async function removeTrackerSickDate(cutoffId, employeeName, index) {
+  const field = {
+    type: "date",
+    value: "",
+    dataset: {
+      trackerCutoffId: cutoffId,
+      trackerEmployee: employeeName,
+      trackerField: "sickDate",
+      sickDateIndex: String(index),
+    },
+  };
+  await saveTrackerField(field);
+}
+
+function isCutoffEntryComplete(entry) {
+  return entry.completed === true;
+}
+
+function requiredCutoffItemsComplete(entry) {
+  return entry.checks.dtr && (!entry.sickDates.length || entry.checks.btw);
+}
+
+async function saveTrackerField(field) {
+  if (!currentUserProfile.name) {
+    throw new Error("Set Current User in Settings before updating cutoff records.");
+  }
+  const entry = database.employeeCutoffRecords.find((record) => (
+    record.cutoffId === field.dataset.trackerCutoffId
+    && record.employeeName === field.dataset.trackerEmployee
+  ));
+  if (!entry) throw new Error("The cutoff employee record could not be found.");
+  const cycle = database.cutoffCycles.find((item) => item.id === entry.cutoffId);
+  if (isCutoffCompleted(cycle)) {
+    throw new Error("This cutoff is completed and read-only.");
+  }
+  const fieldName = field.dataset.trackerField;
+  if (fieldName === "sickDate" && entry.cutoffId !== selectedTrackerCutoffId) {
+    throw new Error("Sick dates can only be updated in the selected cutoff.");
+  }
+  const allowedFields = [
+    "sickDate",
+    "check",
+    "completed",
+    "needsAttention",
+    "handoffNote",
+  ];
+  if (!allowedFields.includes(fieldName)) throw new Error("This cutoff-tracking field is not supported.");
+  const value = field.type === "checkbox" ? field.checked : field.value;
+  if (fieldName === "sickDate" && value && !isValidDateOnly(value)) {
+    throw new Error("Enter a valid sick date.");
+  }
+  if (fieldName === "sickDate" && value && (value < cycle.startDate || value > cycle.endDate)) {
+    throw new Error("Sick dates must be within the selected cutoff date range.");
+  }
+  if (fieldName === "handoffNote" && value.length > 500) {
+    throw new Error("Handoff notes must be 500 characters or fewer.");
+  }
+  if (fieldName === "check" && !["btw", "absent", "leave", "dtr", "ot"].includes(field.dataset.checkName)) {
+    throw new Error("This cutoff checklist item is not supported.");
+  }
+  if (fieldName === "check" && field.dataset.checkName === "btw" && value && !entry.sickDates.length) {
+    throw new Error("A sick date is required before marking the BTW form complete.");
+  }
+  if (fieldName === "completed" && value && entry.sickDates.length && !entry.checks.btw) {
+    throw new Error("Complete the required BTW form before marking this employee completed.");
+  }
+  const next = structuredClone(database);
+  const nextEntry = next.employeeCutoffRecords.find((record) => (
+    record.cutoffId === entry.cutoffId && record.employeeName === entry.employeeName
+  ));
+  if (fieldName === "sickDate") {
+    const index = Number(field.dataset.sickDateIndex);
+    if (!Number.isInteger(index) || index < 0 || index > nextEntry.sickDates.length) {
+      throw new Error("This sick-date field is no longer available.");
+    }
+    if (index === nextEntry.sickDates.length) {
+      if (value) nextEntry.sickDates.push(value);
+    } else if (value) {
+      if (nextEntry.sickDates.some((date, dateIndex) => date === value && dateIndex !== index)) {
+        throw new Error("This sick date is already recorded.");
+      }
+      nextEntry.sickDates[index] = value;
+    } else {
+      nextEntry.sickDates.splice(index, 1);
+    }
+    nextEntry.sickDates.sort();
+    if (!nextEntry.sickDates.length) nextEntry.checks.btw = false;
+  } else if (fieldName === "check") {
+    nextEntry.checks[field.dataset.checkName] = value;
+  } else if (fieldName === "completed") {
+    nextEntry.completed = value;
+    if (value) nextEntry.checks.dtr = true;
+  } else {
+    nextEntry[fieldName] = value;
+  }
+  if (nextEntry.completed && !requiredCutoffItemsComplete(nextEntry)) {
+    nextEntry.completed = false;
+  }
+  nextEntry.updatedAt = new Date().toISOString();
+  nextEntry.processedBy = currentUserProfileLabel();
+  validateDatabase(next);
+  await persist(next);
+}
+
+function pendingCutoffItems(entry) {
+  const pending = [];
+  if (entry.sickDates.length && !entry.checks.btw) pending.push("Back to Work (BTW)");
+  if (!entry.checks.absent) pending.push("Absent");
+  if (!entry.checks.leave) pending.push("Leave");
+  if (!entry.checks.dtr) pending.push("DTR");
+  if (!entry.checks.ot) pending.push("OT");
+  return pending;
+}
+
+function hasCutoffAttention(entry) {
+  return Boolean(entry.needsAttention);
+}
+
+function generateHandoffSummary() {
+  const cycle = database.cutoffCycles.find((item) => item.id === selectedTrackerCutoffId);
+  if (!cycle) throw new Error("Choose a cutoff cycle before generating the handoff summary.");
+  const records = database.employeeCutoffRecords.filter((record) => record.cutoffId === cycle.id);
+  const completeCount = records.filter(isCutoffEntryComplete).length;
+  const legacyCurrentUser = getCurrentUser();
+  const legacyFollowUps = database.hrScheduleRequests.filter((request) => (
+    (currentUserProfile.name
+      ? isCurrentUserName(request.employeeName)
+      : legacyCurrentUser?.id === request.employeeId)
+    && request.status === "pending"
+    && request.managerFollowUp
+  )).sort((a, b) => a.date.localeCompare(b.date));
+  const scheduleFollowUps = database.hrScheduleItems
+    .filter((item) => isScheduleReminderOverdue(item))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const clientName = getActiveClientName();
+  const cutoffLabel = formatTrackerCutoffName(cycle.startDate, cycle.endDate);
+  const lines = [
+    `SHIFT HANDOFF REPORT`,
+    `Client: ${clientName}`,
+    `Prepared by: ${currentUserProfileLabel() || "Not set"}`,
+    `Cutoff: ${cutoffLabel}`,
+    `Client-employee checklist: ${completeCount} of ${records.length} complete`,
+    ...(isCutoffCompleted(cycle) ? ["Status: Completed / Read-Only"] : []),
+    "",
+    "PENDING OR BLOCKED EMPLOYEE ITEMS",
+  ];
+  const pendingEntries = records.filter((entry) => (
+    !isCutoffEntryComplete(entry)
+    || entry.needsAttention
+    || Boolean(entry.handoffNote.trim())
+    || pendingCutoffItems(entry).length > 0
+  ));
+  if (!pendingEntries.length) {
+    lines.push("- None");
+  } else {
+    for (const entry of pendingEntries) {
+      const missing = pendingCutoffItems(entry);
+      const state = entry.needsAttention
+        ? "Needs Attention / Blocked"
+        : isCutoffEntryComplete(entry)
+          ? "Completed; other checklist items pending"
+          : "Pending";
+      const details = missing.length ? ` — pending: ${missing.join(", ")}` : "";
+      lines.push(`- ${entry.employeeName} (${state})${details}`);
+      if (entry.sickDates.length) lines.push(`  - Sick dates: ${entry.sickDates.join(", ")}`);
+      if (entry.handoffNote.trim()) lines.push(`  - Note: ${entry.handoffNote.trim()}`);
+      if (entry.processedBy) {
+        lines.push(`  - Updated: ${formatDateTime(entry.updatedAt)} by ${entry.processedBy}`);
+      }
+    }
+  }
+  lines.push("", "HR MANAGER FOLLOW-UPS");
+  if (!scheduleFollowUps.length && !legacyFollowUps.length) {
+    lines.push("- None");
+  }
+  for (const item of scheduleFollowUps) {
+    const shiftLabel = item.shiftLabel ? ` — ${item.shiftLabel}` : "";
+    const itemText = `${item.date}${shiftLabel} (${scheduleRequestLabel(item.requestType)} · Follow-up overdue)`;
+    lines.push(`- ${itemText}`);
+  }
+  for (const request of legacyFollowUps) {
+    const requestType = request.type === "dayoff" ? "Day Off" : request.type[0].toUpperCase() + request.type.slice(1);
+    lines.push(`- ${request.date} — ${requestType} (Pending)`);
+    if (request.note.trim()) lines.push(`  - Note: ${request.note.trim()}`);
+  }
+  lines.push("", "RESIGNED EMPLOYEE CLEARANCE & FINAL PAY");
+  const resignedEmployees = [...database.resignedEmployees].sort((a, b) => (
+    a.employeeName.localeCompare(b.employeeName)
+  ));
+  if (!resignedEmployees.length) lines.push("- None");
+  for (const record of resignedEmployees) {
+    lines.push(
+      `- ${record.employeeName}: clearance ${resignedStatusLabel(record.clearanceStatus)}; final pay ${resignedStatusLabel(record.finalPayStatus)}`,
+    );
+    if (record.notes.trim()) lines.push(`  - Note: ${record.notes.trim()}`);
+    lines.push(`  - Updated: ${formatDateTime(record.updatedAt)}`);
+  }
+  return lines.join("\n");
+}
+
+function renderHandoffPreview() {
+  if (!database) return;
+  const cycleExists = database.cutoffCycles.some((item) => item.id === selectedTrackerCutoffId);
+  elements.handoffSummaryOutput.value = cycleExists
+    ? generateHandoffSummary()
+    : "Select or create a cutoff cycle to preview a handoff.";
+}
+
+function generateHandoffPreview() {
+  const summary = generateHandoffSummary();
+  elements.handoffSummaryOutput.value = summary;
+  showToast("Handoff preview generated.");
+}
+
+async function copyHandoffSummary() {
+  const summary = elements.handoffSummaryOutput.value.trim();
+  if (!summary || summary.startsWith("Select or create a cutoff")) {
+    throw new Error("Generate a handoff preview before copying it.");
+  }
+  const clipboard = window.navigator?.clipboard;
+  if (!clipboard?.writeText) {
+    throw new Error("Clipboard access is unavailable; copy the preview text manually.");
+  }
+  await clipboard.writeText(summary);
+  showToast("Shift handoff copied to clipboard.");
+}
+
+function renderMyHrLog() {
+  if (!database) return;
+  const employee = getCurrentUser();
+  const activeCutoff = database.cutoffCycles.find((cycle) => cycle.id === selectedTrackerCutoffId);
+  const activeCutoffReadOnly = isCutoffCompleted(activeCutoff);
+  let editingOt = database.hrOtEntries.find((entry) => entry.id === elements.hrOvertimeId.value);
+  if (editingOt && isOtEntryReadOnly(editingOt)) {
+    resetHrOvertimeForm();
+    editingOt = null;
+  }
+  if (activeCutoffReadOnly && elements.hrScheduleId.value) resetHrScheduleForm();
+  elements.hrLogReadOnlyBadge.hidden = !activeCutoffReadOnly;
+  elements.hrLogReadOnlyMessage.hidden = !activeCutoffReadOnly;
+  if (!elements.hrOvertimeDate.value) elements.hrOvertimeDate.value = toLocalDateInput(new Date());
+  if (!elements.hrScheduleDate.value) elements.hrScheduleDate.value = toLocalDateInput(new Date());
+  const otDateReadOnly = isOtDateReadOnly(elements.hrOvertimeDate.value);
+  elements.hrOvertimeDate.disabled = Boolean(editingOt && isOtEntryReadOnly(editingOt));
+  for (const field of [
+    elements.hrOvertimeHours,
+    elements.hrOvertimeNote,
+    elements.saveHrOvertimeButton,
+  ]) {
+    field.disabled = otDateReadOnly || Boolean(editingOt && isOtEntryReadOnly(editingOt));
+  }
+  elements.cancelHrOvertimeEdit.disabled = Boolean(editingOt && isOtEntryReadOnly(editingOt));
+  for (const field of [
+    elements.hrScheduleDate,
+    elements.hrScheduleShiftLabel,
+    elements.hrScheduleType,
+    elements.hrScheduleStatus,
+    elements.hrScheduleRemindAfterHours,
+    elements.saveHrScheduleButton,
+    elements.cancelHrScheduleEdit,
+  ]) {
+    field.disabled = activeCutoffReadOnly;
+  }
+  elements.hrLogUserMessage.hidden = Boolean(currentUserProfile.name);
+  const activeOtEntries = activeCutoff
+    ? database.hrOtEntries.filter((entry) => entry.cutoffId === activeCutoff.id)
+    : [];
+  const totalHours = activeOtEntries.reduce((total, entry) => total + entry.hours, 0);
+  elements.hrOvertimeTotal.textContent = activeCutoff
+    ? `${formatTrackerCutoffName(activeCutoff.startDate, activeCutoff.endDate)}: ${totalHours.toFixed(2)} hours for the active cutoff`
+    : "No active cutoff selected. OT can still be logged for any date.";
+  const legacyOvertimeLogs = database.hrOvertimeLogs.filter((log) => (
+    currentUserProfile.name
+      ? isCurrentUserName(log.employeeName)
+      : employee?.id === log.employeeId
+  ));
+  elements.hrOvertimeList.replaceChildren();
+  if (!database.hrOtEntries.length && !legacyOvertimeLogs.length) {
+    elements.hrOvertimeList.append(emptyMessage("No rendered overtime has been logged."));
+  }
+  for (const entry of [...database.hrOtEntries].sort((a, b) => b.date.localeCompare(a.date))) {
+    const card = recordCard();
+    card.append(makeElement("strong", "", `${entry.date} — ${entry.hours} hours`));
+    const entryCutoff = database.cutoffCycles.find((cycle) => cycle.id === entry.cutoffId);
+    card.append(makeElement(
+      "span",
+      "badge",
+      entryCutoff
+        ? formatTrackerCutoffName(entryCutoff.startDate, entryCutoff.endDate)
+        : "No cutoff cycle",
+    ));
+    if (entry.note) card.append(makeElement("p", "record-notes", entry.note));
+    appendHrRecordActions(card, "overtime", entry, false, isOtEntryReadOnly(entry));
+    elements.hrOvertimeList.append(card);
+  }
+  for (const log of [...legacyOvertimeLogs].sort((a, b) => b.date.localeCompare(a.date))) {
+    const card = recordCard();
+    card.append(makeElement("strong", "", `${log.date} — ${log.hours} hours`));
+    card.append(makeElement("span", "badge", "Legacy · no cutoff"));
+    if (log.note) card.append(makeElement("p", "record-notes", log.note));
+    const actions = makeElement("div", "record-actions");
+    actions.append(makeButton(
+      "Delete",
+      "danger",
+      () => runSafely(() => deleteLegacyHrEntry("overtime", log.id)),
+    ));
+    card.append(actions);
+    elements.hrOvertimeList.append(card);
+  }
+
+  const legacyRequests = database.hrScheduleRequests.filter((request) => (
+    currentUserProfile.name
+      ? isCurrentUserName(request.employeeName)
+      : employee?.id === request.employeeId
+  ));
+  const scheduleItems = [...database.hrScheduleItems].sort((a, b) => (
+    b.date.localeCompare(a.date) || a.shiftLabel.localeCompare(b.shiftLabel)
+  ));
+  elements.hrScheduleList.replaceChildren();
+  if (!scheduleItems.length && !legacyRequests.length) {
+    elements.hrScheduleList.append(emptyMessage("No schedule requests have been logged."));
+  }
+  for (const item of scheduleItems) {
+    const card = recordCard();
+    card.append(makeElement(
+      "strong",
+      "",
+      `${item.date}${item.shiftLabel ? ` — ${item.shiftLabel}` : ""}`,
+    ));
+    card.append(makeElement("span", "badge", scheduleRequestLabel(item.requestType)));
+    card.append(makeElement("span", "badge", item.status[0].toUpperCase() + item.status.slice(1)));
+    const overdue = isScheduleReminderOverdue(item);
+    if (overdue) {
+      card.classList.add("manager-follow-up-card");
+      card.append(makeElement("span", "badge manager-follow-up-badge", "Follow-up overdue"));
+    }
+    const followedUpText = item.lastFollowedUpAt
+      ? formatDateTime(item.lastFollowedUpAt)
+      : "Not yet";
+    card.append(makeElement(
+      "p",
+      "record-meta",
+      `Reminder after ${item.remindAfterHours} hours · Last followed up: ${followedUpText}`,
+    ));
+    appendHrRecordActions(
+      card,
+      "schedule",
+      item,
+      overdue,
+      activeCutoffReadOnly || isScheduleDateInCompletedCutoff(item.date),
+    );
+    elements.hrScheduleList.append(card);
+  }
+  for (const request of [...legacyRequests].sort((a, b) => b.date.localeCompare(a.date))) {
+    const card = recordCard();
+    card.append(makeElement("strong", "", `${request.date} — ${scheduleRequestLabel(request.type)}`));
+    card.append(makeElement("span", "badge", request.status[0].toUpperCase() + request.status.slice(1)));
+    card.append(makeElement("span", "badge", "Legacy"));
+    if (request.note) card.append(makeElement("p", "record-notes", request.note));
+    const actions = makeElement("div", "record-actions");
+    actions.append(makeButton(
+      "Delete",
+      "danger",
+      () => runSafely(() => deleteLegacyHrEntry("schedule", request.id)),
+    ));
+    card.append(actions);
+    elements.hrScheduleList.append(card);
+  }
+  updateFollowUpReminderToast();
+  renderHrOvertimeWeekCalendar(database.hrOtEntries);
+  renderOtReportPreview(activeCutoff, activeOtEntries);
+  renderHrScheduleCalendar(activeCutoffReadOnly);
+  renderOtEarningsAmount();
+}
+
+function renderResignedEmployees() {
+  if (!database) return;
+  elements.resignedClientIndicator.textContent = `Client: ${getActiveClientName()} · Records are saved in this folder.`;
+  const employeeOptions = [...database.clientEmployees]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((employee) => {
+      const option = makeElement("option", "");
+      option.value = employee.name;
+      return option;
+    });
+  elements.resignedEmployeeNameSuggestions.replaceChildren(...employeeOptions);
+  updateResignedEmployeeNameClearButton();
+  elements.resignedEmployeeList.replaceChildren();
+  const records = [...database.resignedEmployees].sort((a, b) => (
+    a.employeeName.localeCompare(b.employeeName)
+  ));
+  if (!records.length) {
+    elements.resignedEmployeeList.append(
+      emptyMessage("No resigned employees are being tracked for this client."),
+    );
+    return;
+  }
+  for (const record of records) {
+    const card = recordCard();
+    card.append(makeElement("strong", "", record.employeeName));
+    card.append(makeElement(
+      "span",
+      "badge",
+      `Clearance: ${resignedStatusLabel(record.clearanceStatus)}`,
+    ));
+    card.append(makeElement(
+      "span",
+      "badge",
+      `Final Pay: ${resignedStatusLabel(record.finalPayStatus)}`,
+    ));
+    if (record.notes) card.append(makeElement("p", "record-notes", record.notes));
+    card.append(makeElement("p", "record-meta", `Updated ${formatDateTime(record.updatedAt)}`));
+    const actions = makeElement("div", "record-actions");
+    actions.append(
+      makeButton("Edit", "secondary", () => editResignedEmployee(record.id)),
+      makeButton("Delete", "danger", () => runSafely(() => deleteResignedEmployee(record.id))),
+    );
+    card.append(actions);
+    elements.resignedEmployeeList.append(card);
+  }
+}
+
+function resignedStatusLabel(status) {
+  return status.replace("-", " ").replace(/\b\w/g, (letter) => letter.toLocaleUpperCase());
+}
+
+function editResignedEmployee(id) {
+  const record = database.resignedEmployees.find((item) => item.id === id);
+  if (!record) return;
+  elements.resignedEmployeeId.value = record.id;
+  elements.resignedEmployeeName.value = record.employeeName;
+  elements.resignedEmployeeName.readOnly = Boolean(
+    findClientEmployee(database.clientEmployees, record.employeeName),
+  );
+  updateResignedEmployeeNameClearButton();
+  elements.resignedClearanceStatus.value = record.clearanceStatus;
+  elements.resignedFinalPayStatus.value = record.finalPayStatus;
+  elements.resignedEmployeeNotes.value = record.notes;
+  elements.resignedEmployeeFormHeading.textContent = "Edit Resigned Employee";
+  elements.saveResignedEmployeeButton.textContent = "Save Changes";
+  elements.cancelResignedEmployeeEdit.hidden = false;
+  elements.resignedEmployeeName.focus();
+}
+
+function resetResignedEmployeeForm() {
+  elements.resignedEmployeeForm.reset();
+  elements.resignedEmployeeId.value = "";
+  elements.resignedEmployeeName.value = "";
+  elements.resignedEmployeeName.readOnly = false;
+  updateResignedEmployeeNameClearButton();
+  elements.resignedEmployeeFormHeading.textContent = "Add Resigned Employee";
+  elements.saveResignedEmployeeButton.textContent = "Add Record";
+  elements.cancelResignedEmployeeEdit.hidden = true;
+}
+
+async function saveResignedEmployee() {
+  const enteredName = elements.resignedEmployeeName.value.trim();
+  const clearanceStatus = elements.resignedClearanceStatus.value;
+  const finalPayStatus = elements.resignedFinalPayStatus.value;
+  const notes = elements.resignedEmployeeNotes.value.trim();
+  const id = elements.resignedEmployeeId.value;
+  if (!enteredName) throw new Error("Choose an employee from this client's roster.");
+  if (enteredName.length > 120 || notes.length > 1000) {
+    throw new Error("Employee names must be 120 characters or fewer and notes 1,000 or fewer.");
+  }
+  if (!RESIGNED_CLEARANCE_STATUSES.includes(clearanceStatus)) {
+    throw new Error("Choose a valid clearance status.");
+  }
+  if (!RESIGNED_FINAL_PAY_STATUSES.includes(finalPayStatus)) {
+    throw new Error("Choose a valid final-pay status.");
+  }
+  const existing = id
+    ? database.resignedEmployees.find((record) => record.id === id)
+    : null;
+  if (id && !existing) throw new Error("The resigned-employee record no longer exists.");
+  const rosterEmployee = findClientEmployee(database.clientEmployees, enteredName);
+  const employeeName = rosterEmployee?.name
+    || (existing && existing.employeeName.toLocaleLowerCase() === enteredName.toLocaleLowerCase()
+      ? existing.employeeName
+      : "");
+  if (!employeeName) throw new Error("Choose a valid employee from this client's roster.");
+  if (database.resignedEmployees.some((record) => (
+    record.id !== id
+    && record.employeeName.toLocaleLowerCase() === employeeName.toLocaleLowerCase()
+  ))) {
+    throw new Error("A clearance record for this employee already exists.");
+  }
+  const record = {
+    id: existing?.id || newId(),
+    employeeName,
+    clearanceStatus,
+    finalPayStatus,
+    notes,
+    updatedAt: new Date().toISOString(),
+  };
+  const next = structuredClone(database);
+  if (existing) {
+    const index = next.resignedEmployees.findIndex((item) => item.id === id);
+    next.resignedEmployees[index] = record;
+  } else {
+    next.resignedEmployees.push(record);
+  }
+  validateDatabase(next);
+  await persist(next);
+  resetResignedEmployeeForm();
+  showToast(existing ? "Resigned-employee record updated." : "Resigned-employee record added.");
+}
+
+function updateResignedEmployeeNameClearButton() {
+  elements.clearResignedEmployeeNameButton.hidden = !elements.resignedEmployeeName.value;
+}
+
+function handleResignedEmployeeNameInput() {
+  const employee = database
+    ? findClientEmployee(database.clientEmployees, elements.resignedEmployeeName.value)
+    : null;
+  if (employee) {
+    elements.resignedEmployeeName.value = employee.name;
+    elements.resignedEmployeeName.readOnly = true;
+  } else {
+    elements.resignedEmployeeName.readOnly = false;
+  }
+  updateResignedEmployeeNameClearButton();
+}
+
+function clearResignedEmployeeName() {
+  elements.resignedEmployeeName.value = "";
+  elements.resignedEmployeeName.readOnly = false;
+  updateResignedEmployeeNameClearButton();
+  elements.resignedEmployeeName.focus();
+}
+
+async function deleteResignedEmployee(id) {
+  const record = database.resignedEmployees.find((item) => item.id === id);
+  if (!record) return;
+  if (!window.confirm(`Delete the clearance record for ${record.employeeName}?`)) return;
+  const next = structuredClone(database);
+  next.resignedEmployees = next.resignedEmployees.filter((item) => item.id !== id);
+  validateDatabase(next);
+  await persist(next);
+  if (elements.resignedEmployeeId.value === id) resetResignedEmployeeForm();
+  showToast("Resigned-employee record deleted.");
+}
+
+async function deleteLegacyHrEntry(type, id) {
+  const collectionName = type === "overtime" ? "hrOvertimeLogs" : "hrScheduleRequests";
+  const entry = database[collectionName].find((item) => item.id === id);
+  if (!entry) return;
+  const label = type === "overtime" ? "legacy overtime entry" : "legacy schedule entry";
+  if (!window.confirm(`Delete this ${label}? This cannot be undone.`)) return;
+  const next = structuredClone(database);
+  next[collectionName] = next[collectionName].filter((item) => item.id !== id);
+  validateDatabase(next);
+  await persist(next);
+  showToast("Legacy entry deleted.");
+}
+
+function renderHrOvertimeWeekCalendar(entries = []) {
+  const grid = elements.hrOvertimeWeekGrid;
+  grid.replaceChildren();
+  grid.className = "shift-calendar-grid week-view hr-log-calendar";
+  const weekStart = getWeekStart(hrOvertimeCalendarDate);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 6);
+  const periodFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+  elements.hrOvertimePeriodLabel.textContent = `${periodFormat.format(weekStart)} – ${periodFormat.format(weekEnd)}, ${weekEnd.getFullYear()}`;
+  const entriesByDate = new Map();
+  for (const entry of entries) {
+    if (!entriesByDate.has(entry.date)) entriesByDate.set(entry.date, []);
+    entriesByDate.get(entry.date).push(entry);
+  }
+  let visibleEntryCount = 0;
+  for (let dayOffset = 0; dayOffset < 7; dayOffset += 1) {
+    const date = new Date(weekStart);
+    date.setDate(weekStart.getDate() + dayOffset);
+    const dateKey = toLocalDateInput(date);
+    const cell = makeCalendarDay(date, dateKey, true);
+    cell.classList.add("hr-calendar-day");
+    const dayEntries = entriesByDate.get(dateKey) || [];
+    for (const entry of dayEntries) {
+      visibleEntryCount += 1;
+      const card = makeElement("article", "calendar-hr-request-card");
+      card.append(makeElement("strong", "", `${entry.hours} OT hours`));
+      if (entry.note) card.append(makeElement("span", "calendar-hr-request-note", entry.note));
+      appendHrRecordActions(card, "overtime", entry, false, isOtEntryReadOnly(entry));
+      cell.append(card);
+    }
+    const logButton = makeButton("Log OT", "secondary", () => {
+      if (isOtDateReadOnly(dateKey)) {
+        showToast("This date belongs to a completed cutoff and is read-only.", true);
+        return;
+      }
+      elements.hrOvertimeDate.value = dateKey;
+      renderMyHrLog();
+      elements.hrOvertimeHours.focus();
+    });
+    logButton.disabled = isOtDateReadOnly(dateKey);
+    cell.append(logButton);
+    grid.append(cell);
+  }
+  if (!visibleEntryCount) grid.append(emptyMessage("No rendered OT entries in this week."));
+}
+
+function getWeekStart(date) {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  start.setDate(start.getDate() - start.getDay());
+  return start;
+}
+
+function moveHrOvertimeWeek(direction) {
+  hrOvertimeCalendarDate.setDate(hrOvertimeCalendarDate.getDate() + direction * 7);
+  renderHrOvertimeWeekCalendar(database.hrOtEntries);
+}
+
+function renderOtReportPreview(cutoff, entries = []) {
+  if (!cutoff) {
+    elements.otReportPreview.value = "Select a cutoff in Cutoff Tracker to preview its OT report.";
+    return;
+  }
+  const sortedEntries = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  const entryLines = sortedEntries.length
+    ? sortedEntries.map((entry) => (
+      `- ${entry.date}: ${entry.hours} hours${entry.note ? ` — ${entry.note}` : ""}`
+    )).join("\n")
+    : "- None";
+  const values = {
+    client: getActiveClientName(),
+    cutoff: formatTrackerCutoffName(cutoff.startDate, cutoff.endDate),
+    startDate: cutoff.startDate,
+    endDate: cutoff.endDate,
+    currentUser: currentUserProfileLabel() || "Not set",
+    totalHours: sortedEntries.reduce((total, entry) => total + entry.hours, 0).toFixed(2),
+    entries: entryLines,
+  };
+  elements.otReportPreview.value = DEFAULT_OT_REPORT_TEMPLATE.replace(
+    /\{\{(client|cutoff|startDate|endDate|currentUser|totalHours|entries)\}\}/g,
+    (_match, key) => values[key],
+  );
+}
+
+function applyOtEarningsInputs() {
+  elements.otEarningsHours.value = otEarningsInputState.hours;
+  elements.otEarningsRate.value = otEarningsInputState.rate;
+  elements.otEarningsRateUnit.value = otEarningsInputState.rateUnit;
+  elements.otEarningsMultiplier.value = otEarningsInputState.multiplier;
+  renderOtEarningsAmount();
+}
+
+function handleOtEarningsInput() {
+  otEarningsInputState = {
+    hours: elements.otEarningsHours.value,
+    rate: elements.otEarningsRate.value,
+    rateUnit: elements.otEarningsRateUnit.value,
+    multiplier: elements.otEarningsMultiplier.value,
+  };
+  renderOtEarningsAmount();
+  runSafely(() => saveLocalPreference(OT_EARNINGS_STATE_KEY, otEarningsInputState));
+}
+
+function renderOtEarningsAmount() {
+  const values = [
+    elements.otEarningsHours.value,
+    elements.otEarningsRate.value,
+    elements.otEarningsMultiplier.value,
+  ];
+  if (values.some((value) => value === "")) {
+    elements.otEarningsAmount.value = "";
+    return;
+  }
+  const [hours, rate, multiplier] = values.map(Number);
+  if (
+    ![hours, rate, multiplier].every(Number.isFinite)
+    || hours <= 0
+    || rate < 0
+    || multiplier <= 0
+    || !OVERTIME_RATE_UNITS.includes(elements.otEarningsRateUnit.value)
+  ) {
+    elements.otEarningsAmount.value = "";
+    return;
+  }
+  const hourlyRate = convertOvertimeRateToHourly(
+    rate,
+    elements.otEarningsRateUnit.value,
+    database?.overtimeSettings || createDefaultOvertimeSettings(),
+    null,
+  );
+  elements.otEarningsAmount.value = calculateOvertimeAmount(hours, hourlyRate, multiplier).toFixed(2);
+}
+
+async function clearOtEarningsInputs() {
+  otEarningsInputState = { hours: "", rate: "", rateUnit: "", multiplier: "" };
+  applyOtEarningsInputs();
+  await saveLocalPreference(OT_EARNINGS_STATE_KEY, otEarningsInputState);
+  showToast("OT earnings fields cleared.");
+}
+
+function renderHrScheduleCalendar(readOnly = false) {
+  const grid = elements.hrScheduleCalendarGrid;
+  grid.replaceChildren();
+  const schedulesByDate = new Map();
+  for (const item of database.hrScheduleItems) {
+    if (!schedulesByDate.has(item.date)) schedulesByDate.set(item.date, []);
+    schedulesByDate.get(item.date).push(item);
+  }
+  const monthView = hrScheduleCalendarView === "month";
+  let start;
+  let end;
+  if (monthView) {
+    const first = new Date(hrScheduleCalendarDate.getFullYear(), hrScheduleCalendarDate.getMonth(), 1);
+    const last = new Date(hrScheduleCalendarDate.getFullYear(), hrScheduleCalendarDate.getMonth() + 1, 0);
+    start = new Date(first);
+    start.setDate(first.getDate() - first.getDay());
+    end = new Date(last);
+    end.setDate(last.getDate() + 6 - last.getDay());
+    elements.hrSchedulePeriodLabel.textContent = new Intl.DateTimeFormat(undefined, {
+      month: "long",
+      year: "numeric",
+    }).format(hrScheduleCalendarDate);
+    grid.className = "shift-calendar-grid month-view hr-log-calendar";
+    for (let day = 0; day < 7; day += 1) {
+      grid.append(makeElement(
+        "div",
+        "calendar-weekday",
+        new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(2023, 0, day + 1)),
+      ));
+    }
+  } else {
+    start = getWeekStart(hrScheduleCalendarDate);
+    end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    const periodFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+    elements.hrSchedulePeriodLabel.textContent = `${periodFormat.format(start)} – ${periodFormat.format(end)}, ${end.getFullYear()}`;
+    grid.className = "shift-calendar-grid week-view hr-log-calendar";
+  }
+  let visibleCount = 0;
+  for (const date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
+    const day = new Date(date);
+    const dateKey = toLocalDateInput(day);
+    const cell = makeCalendarDay(day, dateKey, true);
+    cell.classList.add("hr-calendar-day");
+    if (monthView && day.getMonth() !== hrScheduleCalendarDate.getMonth()) {
+      cell.classList.add("outside-month");
+    }
+    for (const item of schedulesByDate.get(dateKey) || []) {
+      visibleCount += 1;
+      const card = makeElement("article", `calendar-hr-request-card is-${item.status}`);
+      const timeText = item.shiftLabel ? ` — ${item.shiftLabel}` : "";
+      card.append(
+        makeElement("strong", "", `${scheduleRequestLabel(item.requestType)}${timeText}`),
+        makeElement("span", "calendar-hr-request-status", item.status[0].toUpperCase() + item.status.slice(1)),
+      );
+      if (isScheduleReminderOverdue(item)) {
+        card.append(makeElement("span", "calendar-hr-request-follow-up", "Follow-up overdue"));
+      }
+      appendHrRecordActions(
+        card,
+        "schedule",
+        item,
+        isScheduleReminderOverdue(item),
+        readOnly || isScheduleDateInCompletedCutoff(item.date),
+      );
+      cell.append(card);
+    }
+    grid.append(cell);
+  }
+  if (!visibleCount) grid.append(emptyMessage("No schedule requests in this period."));
+  elements.hrScheduleWeekButton.classList.toggle("active", !monthView);
+  elements.hrScheduleMonthButton.classList.toggle("active", monthView);
+}
+
+async function setHrScheduleCalendarView(view) {
+  if (!["week", "month"].includes(view)) {
+    throw new Error("Choose Week or Month for the schedule calendar.");
+  }
+  hrScheduleCalendarView = view;
+  userPreferences = { ...userPreferences, scheduleCalendarView: view };
+  renderHrScheduleCalendar(isCutoffCompleted(
+    database.cutoffCycles.find((cycle) => cycle.id === selectedTrackerCutoffId),
+  ));
+  await saveLocalPreference(USER_PREFERENCES_KEY, userPreferences);
+}
+
+function moveHrSchedulePeriod(direction) {
+  if (hrScheduleCalendarView === "month") {
+    const day = hrScheduleCalendarDate.getDate();
+    const nextMonth = new Date(
+      hrScheduleCalendarDate.getFullYear(),
+      hrScheduleCalendarDate.getMonth() + direction,
+      1,
+    );
+    nextMonth.setDate(Math.min(
+      day,
+      new Date(nextMonth.getFullYear(), nextMonth.getMonth() + 1, 0).getDate(),
+    ));
+    hrScheduleCalendarDate = nextMonth;
+  } else {
+    hrScheduleCalendarDate.setDate(hrScheduleCalendarDate.getDate() + direction * 7);
+  }
+  renderHrScheduleCalendar(isCutoffCompleted(
+    database.cutoffCycles.find((cycle) => cycle.id === selectedTrackerCutoffId),
+  ));
+}
+
+function scheduleRequestLabel(requestType) {
+  if (requestType === "dayoff") return "Day Off";
+  return requestType[0].toUpperCase() + requestType.slice(1);
+}
+
+function isScheduleReminderOverdue(item, now = Date.now()) {
+  if (item.status !== "pending") return false;
+  const reminderAnchor = item.lastFollowedUpAt
+    ? new Date(item.lastFollowedUpAt).getTime()
+    : new Date(`${item.date}T00:00:00`).getTime();
+  return now - reminderAnchor >= item.remindAfterHours * 60 * 60 * 1000;
+}
+
+function updateFollowUpReminderToast() {
+  const pendingItems = database.hrScheduleItems.filter((item) => (
+    item.status === "pending" && !isScheduleDateInCompletedCutoff(item.date)
+  ));
+  const overdueItems = pendingItems.filter((item) => isScheduleReminderOverdue(item));
+  if (!overdueItems.length) {
+    if (visibleFollowUpToastKey) {
+      elements.followUpToastMessage.textContent = "Follow-up status is up to date. Close this reminder with X.";
+    } else {
+      dismissedFollowUpToastKey = "";
+    }
+    return;
+  }
+  const key = overdueItems
+    .map((item) => `${item.id}:${item.lastFollowedUpAt || ""}`)
+    .sort()
+    .join("|");
+  if (key === dismissedFollowUpToastKey || key === visibleFollowUpToastKey) return;
+  visibleFollowUpToastKey = key;
+  elements.followUpToastMessage.textContent = overdueItems.length === 1
+    ? "1 manager follow-up is overdue. Open My OT & Schedule to review it."
+    : `${overdueItems.length} manager follow-ups are overdue. Open My OT & Schedule to review them.`;
+  elements.followUpToast.hidden = false;
+  elements.followUpToast.classList.add("visible");
+}
+
+function isScheduleDateInCompletedCutoff(date) {
+  return database.cutoffCycles.some((cycle) => (
+    isCutoffCompleted(cycle) && cycle.startDate <= date && date <= cycle.endDate
+  ));
+}
+
+function appendHrRecordActions(card, type, record, showFollowUp = false, readOnly = false) {
+  if (readOnly) return;
+  const actions = makeElement("div", "record-actions");
+  if (showFollowUp) {
+    actions.append(makeButton(
+      "Mark Followed Up",
+      "secondary",
+      () => runSafely(() => markHrScheduleFollowedUp(record.id)),
+    ));
+  }
+  actions.append(
+    makeButton("Edit", "secondary", () => editHrRecord(type, record.id)),
+    makeButton("Delete", "danger", () => runSafely(() => deleteHrRecord(type, record.id))),
+  );
+  card.append(actions);
+}
+
+function editHrRecord(type, id) {
+  if (type === "overtime") {
+    const entry = database.hrOtEntries.find((item) => item.id === id);
+    if (!entry) return;
+    if (isOtEntryReadOnly(entry)) {
+      showToast("This OT entry belongs to a completed cutoff and is read-only.", true);
+      return;
+    }
+    elements.hrOvertimeId.value = entry.id;
+    elements.hrOvertimeDate.value = entry.date;
+    elements.hrOvertimeHours.value = entry.hours;
+    elements.hrOvertimeNote.value = entry.note;
+    elements.saveHrOvertimeButton.textContent = "Save OT Entry";
+    elements.cancelHrOvertimeEdit.hidden = false;
+    renderMyHrLog();
+    elements.hrOvertimeDate.focus();
+    return;
+  }
+  const activeCutoff = database.cutoffCycles.find((cycle) => cycle.id === selectedTrackerCutoffId);
+  if (isCutoffCompleted(activeCutoff)) {
+    showToast("This cutoff is completed and read-only.", true);
+    return;
+  }
+  const item = database.hrScheduleItems.find((request) => request.id === id);
+  if (!item) return;
+  if (isScheduleDateInCompletedCutoff(item.date)) {
+    showToast("This schedule item belongs to a completed cutoff and is read-only.", true);
+    return;
+  }
+  elements.hrScheduleId.value = item.id;
+  elements.hrScheduleDate.value = item.date;
+  elements.hrScheduleShiftLabel.value = item.shiftLabel;
+  elements.hrScheduleType.value = item.requestType;
+  elements.hrScheduleStatus.value = item.status;
+  elements.hrScheduleRemindAfterHours.value = item.remindAfterHours;
+  elements.saveHrScheduleButton.textContent = "Save Request";
+  elements.cancelHrScheduleEdit.hidden = false;
+  elements.hrScheduleDate.focus();
+}
+
+async function deleteHrRecord(type, id) {
+  const collection = type === "overtime" ? "hrOtEntries" : "hrScheduleItems";
+  const record = database[collection].find((item) => item.id === id);
+  if (!record) return;
+  if (type === "overtime" && isOtEntryReadOnly(record)) {
+    throw new Error("This OT entry belongs to a completed cutoff and is read-only.");
+  }
+  if (
+    type === "schedule"
+    && isCutoffCompleted(database.cutoffCycles.find((cycle) => cycle.id === selectedTrackerCutoffId))
+  ) {
+    throw new Error("This cutoff is completed and read-only.");
+  }
+  if (type === "schedule" && isScheduleDateInCompletedCutoff(record.date)) {
+    throw new Error("This schedule item belongs to a completed cutoff and is read-only.");
+  }
+  if (!window.confirm("Delete this HR log entry?")) return;
+  const next = structuredClone(database);
+  next[collection] = next[collection].filter((item) => item.id !== id);
+  validateDatabase(next);
+  await persist(next);
+  showToast("HR log entry deleted.");
+}
+
+function resetHrOvertimeForm() {
+  elements.hrOvertimeForm.reset();
+  elements.hrOvertimeId.value = "";
+  elements.hrOvertimeDate.value = toLocalDateInput(new Date());
+  elements.hrOvertimeHours.value = "";
+  elements.hrOvertimeNote.value = "";
+  elements.saveHrOvertimeButton.textContent = "Add OT Entry";
+  elements.cancelHrOvertimeEdit.hidden = true;
+}
+
+function resetHrScheduleForm() {
+  elements.hrScheduleForm.reset();
+  elements.hrScheduleId.value = "";
+  elements.hrScheduleDate.value = toLocalDateInput(new Date());
+  elements.hrScheduleShiftLabel.value = "";
+  elements.hrScheduleType.value = "shift";
+  elements.hrScheduleStatus.value = "pending";
+  elements.hrScheduleRemindAfterHours.value = String(defaultReminderHours);
+  elements.saveHrScheduleButton.textContent = "Add Request";
+  elements.cancelHrScheduleEdit.hidden = true;
+}
+
+async function saveHrOvertime() {
+  if (!currentUserProfile.name) throw new Error("Set Current User in Settings before logging overtime.");
+  const date = elements.hrOvertimeDate.value;
+  const hours = parseNumberField(elements.hrOvertimeHours.value, "overtime hours");
+  if (!isValidDateOnly(date) || hours <= 0) throw new Error("Enter a valid date and positive OT hours.");
+  const dateCutoff = getTrackerCutoffForDate(date);
+  if (isOtDateReadOnly(date)) {
+    throw new Error("This date belongs to a completed cutoff and is read-only.");
+  }
+  const note = elements.hrOvertimeNote.value.trim();
+  if (note.length > 300) throw new Error("The OT note must be 300 characters or fewer.");
+  const id = elements.hrOvertimeId.value;
+  const next = structuredClone(database);
+  const existing = next.hrOtEntries.find((entry) => entry.id === id);
+  if (existing && isOtEntryReadOnly(existing)) {
+    throw new Error("This OT entry belongs to a completed cutoff and is read-only.");
+  }
+  const sameDateEntries = next.hrOtEntries.filter((entry) => (
+    entry.date === date
+  ));
+  const primary = existing || sameDateEntries[0];
+  const additionalSameDateEntries = sameDateEntries.filter((entry) => entry.id !== primary?.id);
+  const mergedEntries = !existing && sameDateEntries.length > 0;
+  const record = primary || {
+    id: newId(),
+    cutoffId: dateCutoff?.id || null,
+    date,
+    hours: 0,
+    note: "",
+  };
+  record.cutoffId = dateCutoff?.id || null;
+  record.date = date;
+  record.hours = (existing ? hours : record.hours + hours)
+    + additionalSameDateEntries.reduce((total, entry) => total + entry.hours, 0);
+  record.note = mergeShortNotes(
+    note,
+    ...additionalSameDateEntries.map((entry) => entry.note),
+    ...(existing ? [] : [record.note]),
+  );
+  if (!primary) next.hrOtEntries.push(record);
+  if (additionalSameDateEntries.length) {
+    const mergedIds = new Set(additionalSameDateEntries.map((entry) => entry.id));
+    next.hrOtEntries = next.hrOtEntries.filter((entry) => !mergedIds.has(entry.id));
+  }
+  validateDatabase(next);
+  await persist(next);
+  resetHrOvertimeForm();
+  showToast(mergedEntries || additionalSameDateEntries.length
+    ? `OT for ${date} merged into one daily entry.`
+    : existing ? "OT entry updated." : "OT entry added.");
+}
+
+function mergeShortNotes(...notes) {
+  const uniqueNotes = [];
+  const seen = new Set();
+  for (const note of notes) {
+    const normalized = note.trim();
+    const key = normalized.toLocaleLowerCase();
+    if (normalized && !seen.has(key)) {
+      uniqueNotes.push(normalized);
+      seen.add(key);
+    }
+  }
+  return uniqueNotes.join("; ");
+}
+
+async function saveHrSchedule() {
+  if (!currentUserProfile.name) throw new Error("Set Current User in Settings before recording a schedule request.");
+  if (isCutoffCompleted(database.cutoffCycles.find((cycle) => cycle.id === selectedTrackerCutoffId))) {
+    throw new Error("This cutoff is completed and read-only.");
+  }
+  const date = elements.hrScheduleDate.value;
+  const shiftLabel = elements.hrScheduleShiftLabel.value.trim();
+  const requestType = elements.hrScheduleType.value;
+  const status = elements.hrScheduleStatus.value;
+  if (!isValidDateOnly(date)) throw new Error("Enter a valid schedule-request date.");
+  if (!["shift", "dayoff", "leave"].includes(requestType)) throw new Error("Choose Shift, Day Off, or Leave.");
+  if (!["pending", "approved", "rejected"].includes(status)) throw new Error("Choose a valid request status.");
+  if (requestType === "shift" && !shiftLabel) throw new Error("Enter a shift label for shift requests.");
+  if (shiftLabel.length > 80) throw new Error("The shift label must be 80 characters or fewer.");
+  const remindAfterHours = parseNumberField(
+    elements.hrScheduleRemindAfterHours.value,
+    "reminder hours",
+  );
+  if (remindAfterHours <= 0) throw new Error("Reminder hours must be greater than zero.");
+  const id = elements.hrScheduleId.value;
+  const next = structuredClone(database);
+  const existing = next.hrScheduleItems.find((item) => item.id === id);
+  if (existing && isScheduleDateInCompletedCutoff(existing.date)) {
+    throw new Error("This schedule item belongs to a completed cutoff and is read-only.");
+  }
+  if (isScheduleDateInCompletedCutoff(date)) {
+    throw new Error("Schedule items within a completed cutoff are read-only.");
+  }
+  const duplicate = next.hrScheduleItems.find((item) => (
+    item.date === date
+    && item.requestType === requestType
+    && item.id !== existing?.id
+  ));
+  if (duplicate) {
+    const typeLabel = scheduleRequestLabel(requestType);
+    throw new Error(`A ${typeLabel} request for ${date} already exists. Edit the existing request instead.`);
+  }
+  const record = {
+    id: existing?.id || newId(),
+    date,
+    shiftLabel,
+    requestType,
+    status,
+    lastFollowedUpAt: existing
+      && existing.date === date
+      && existing.shiftLabel === shiftLabel
+      && existing.requestType === requestType
+      ? existing.lastFollowedUpAt
+      : null,
+    remindAfterHours,
+  };
+  if (existing) Object.assign(existing, record);
+  else next.hrScheduleItems.push(record);
+  validateDatabase(next);
+  await persist(next);
+  resetHrScheduleForm();
+  showToast(existing ? "Schedule request updated." : "Schedule request added.");
+}
+
+async function markHrScheduleFollowedUp(id) {
+  if (isCutoffCompleted(database.cutoffCycles.find((cycle) => cycle.id === selectedTrackerCutoffId))) {
+    throw new Error("This cutoff is completed and read-only.");
+  }
+  const next = structuredClone(database);
+  const item = next.hrScheduleItems.find((entry) => entry.id === id);
+  if (!item) throw new Error("The schedule item could not be found.");
+  if (isScheduleDateInCompletedCutoff(item.date)) {
+    throw new Error("This schedule item belongs to a completed cutoff and is read-only.");
+  }
+  item.lastFollowedUpAt = new Date().toISOString();
+  validateDatabase(next);
+  await persist(next);
+  showToast("Schedule item marked as followed up.");
 }
 
 function restoreTaskFilterState() {
@@ -2142,25 +4527,6 @@ function cancelTaskEdit() {
   closeTaskEditor();
 }
 
-function renderSetupGuide() {
-  const currentUser = getCurrentUser();
-  const hasOtherEmployee = database.employees.some((employee) => employee.id !== currentUser?.id);
-  const hasCutoff = database.payrollCutoffs.length > 0;
-  elements.setupGuide.hidden = database.tasks.length > 0;
-  elements.setupUserStep.textContent = currentUser
-    ? `Done: current user is ${fullName(currentUser)}.`
-    : "Action: add an HR employee, then select Set as Current User on that employee's card under HR Employees.";
-  elements.setupEmployeeStep.textContent = hasOtherEmployee
-    ? "Done: another HR representative is in the employee list."
-    : "Action: add at least one other HR representative under HR employees.";
-  elements.setupCutoffStep.textContent = hasCutoff
-    ? `Done: cutoff days ${database.cutoffOccurrenceDays.join(", ")} are generating payroll periods.`
-    : "Action: configure cutoff occurrence days in Settings.";
-  elements.setupShiftStep.textContent = currentUser
-    ? `Done: new tasks default to ${fullName(currentUser)} and can be reassigned.`
-    : "Action: set the current HR user before assigning tasks.";
-}
-
 function renderCurrentUser() {
   const employee = getCurrentUser();
   elements.userRequiredMessage.hidden = Boolean(employee);
@@ -2172,7 +4538,7 @@ function renderCurrentUser() {
   elements.addTaskButton.disabled = !employee;
   elements.importTasksButton.disabled = !employee;
   elements.exportTasksButton.disabled = !database;
-  if (!employee) elements.handoffHint.textContent = "Set the current user from the HR Employees page before recording a task.";
+  if (!employee) elements.handoffHint.textContent = "Set Current User in Settings before recording a task.";
 }
 
 function renderEmployeeOptions() {
@@ -2195,6 +4561,14 @@ function renderClientEmployeeOptions() {
 
 function renderClientEmployeeList() {
   elements.clientEmployeeList.replaceChildren();
+  const readOnly = activeCutoffIsReadOnly();
+  elements.addClientEmployeeButton.disabled = readOnly;
+  elements.importClientEmployeesButton.disabled = readOnly;
+  if (readOnly && !elements.clientEmployeeEditorPanel.hidden) {
+    resetClientEmployeeForm();
+    elements.clientEmployeeEditorPanel.hidden = true;
+    elements.clientEmployeeWorkspace.classList.remove("has-task-editor");
+  }
   const allEmployees = [...database.clientEmployees].sort((a, b) => a.name.localeCompare(b.name));
   if (!allEmployees.length) {
     elements.clientEmployeeList.append(emptyMessage("No client employees have been added."));
@@ -2223,19 +4597,21 @@ function renderClientEmployeeList() {
       task.employeeName.toLocaleLowerCase() === employee.name.toLocaleLowerCase()
     ));
     const editButton = makeButton("", "client-employee-card-main", () => toggleClientEmployeeEditor(employee));
+    editButton.disabled = readOnly;
     editButton.setAttribute("aria-label", `Edit Client Employee ${employee.name}`);
     const name = makeElement("strong", "", employee.name);
     name.title = employee.name;
     const department = makeElement("span", "client-employee-department", employee.department || "Not set");
+    const position = makeElement("span", "client-employee-position", employee.position || "Position not set");
     editButton.append(name);
     editButton.append(department);
-    card.append(
-      editButton,
-      makeButton("Delete", "danger", (event) => {
-        event?.stopPropagation();
-        runSafely(() => deleteClientEmployee(employee.name));
-      }),
-    );
+    editButton.append(position);
+    const deleteButton = makeButton("Delete", "danger", (event) => {
+      event?.stopPropagation();
+      runSafely(() => deleteClientEmployee(employee.name));
+    });
+    deleteButton.disabled = readOnly;
+    card.append(editButton, deleteButton);
     appendUsageDetails(
       card,
       "Tasks for this client employee",
@@ -2246,12 +4622,17 @@ function renderClientEmployeeList() {
 }
 
 function editClientEmployee(employeeName) {
+  if (activeCutoffIsReadOnly()) {
+    showToast("The selected cutoff is completed and read-only.", true);
+    return;
+  }
   const employee = findClientEmployee(database.clientEmployees, employeeName);
   if (!employee) return;
   openClientEmployeeEditor();
   elements.clientEmployeeOriginalName.value = employee.name;
   elements.clientEmployeeName.value = employee.name;
   elements.clientEmployeeDepartment.value = employee.department;
+  elements.clientEmployeePosition.value = employee.position || "";
   elements.clientEmployeeFormHeading.textContent = "Edit Client Employee";
   elements.saveClientEmployeeButton.textContent = "Save Changes";
   elements.cancelClientEmployeeEdit.hidden = false;
@@ -2338,6 +4719,7 @@ function renderEmployeeList() {
 function renderDepartmentOptions() {
   const selectedDepartment = elements.taskDepartment.value;
   const selectedFilterDepartment = elements.taskDepartmentFilter.value;
+  const selectedTrackerDepartment = elements.trackerDepartmentFilter.value;
   const selectedClientEmployeeDepartment = elements.clientEmployeeDepartment.value;
   const selectedClientEmployeeFilter = elements.clientEmployeeDepartmentFilter.value;
   const departments = [...database.departments].sort((a, b) => a.localeCompare(b));
@@ -2354,6 +4736,13 @@ function renderDepartmentOptions() {
   );
   elements.taskDepartmentFilter.value = departments.includes(selectedFilterDepartment)
     ? selectedFilterDepartment
+    : "";
+  elements.trackerDepartmentFilter.replaceChildren(
+    new Option("All Departments", ""),
+    ...departments.map((department) => new Option(department, department)),
+  );
+  elements.trackerDepartmentFilter.value = departments.includes(selectedTrackerDepartment)
+    ? selectedTrackerDepartment
     : "";
   elements.clientEmployeeDepartment.replaceChildren(
     new Option("Choose a Department", ""),
@@ -2372,43 +4761,114 @@ function renderDepartmentOptions() {
 }
 
 function renderDepartmentList() {
+  if (!database) return;
+  const readOnly = activeCutoffIsReadOnly();
+  elements.departmentName.disabled = readOnly;
+  elements.saveDepartmentButton.disabled = readOnly;
+  elements.cancelDepartmentEditButton.disabled = readOnly;
   elements.departmentList.replaceChildren();
   const departments = [...database.departments].sort((a, b) => a.localeCompare(b));
   if (!departments.length) {
-    elements.departmentList.append(emptyMessage("No departments configured."));
+    elements.departmentList.append(emptyMessage("No departments are configured. Add one above."));
     return;
   }
   for (const department of departments) {
     const card = recordCard();
     card.append(makeElement("strong", "", department));
-    appendUsageDetails(
-      card,
-      "Tasks in this department",
-      database.tasks
-        .filter((task) => task.department === department)
-        .map((task) => `${task.employeeName} — ${statusLabel(task.status)}`),
-    );
-    appendUsageDetails(
-      card,
-      "Client employees in this department",
-      database.clientEmployees
-        .filter((employee) => employee.department === department)
-        .map((employee) => employee.name),
-    );
     const actions = makeElement("div", "record-actions");
-    actions.append(
-      makeButton("Edit", "secondary", () => {
-        elements.departmentId.value = department;
-        elements.departmentName.value = department;
-        elements.saveDepartmentButton.textContent = "Save Changes";
-        elements.cancelDepartmentEdit.hidden = false;
-        elements.departmentName.focus();
-      }),
-      makeButton("Delete", "danger", () => runSafely(() => deleteDepartment(department))),
-    );
+    const editButton = makeButton("Edit", "secondary", () => editDepartment(department));
+    const deleteButton = makeButton("Delete", "danger", () => runSafely(() => deleteDepartment(department)));
+    editButton.disabled = readOnly;
+    deleteButton.disabled = readOnly;
+    actions.append(editButton, deleteButton);
     card.append(actions);
     elements.departmentList.append(card);
   }
+}
+
+function editDepartment(department) {
+  if (activeCutoffIsReadOnly()) {
+    showToast("The selected cutoff is completed and read-only.", true);
+    return;
+  }
+  if (!database.departments.includes(department)) return;
+  elements.departmentId.value = department;
+  elements.departmentName.value = department;
+  elements.departmentFormHeading.textContent = "Edit Department";
+  elements.saveDepartmentButton.textContent = "Save Changes";
+  elements.cancelDepartmentEditButton.hidden = false;
+  elements.departmentName.focus();
+}
+
+function resetDepartmentForm() {
+  elements.departmentForm.reset();
+  elements.departmentId.value = "";
+  elements.departmentName.value = "";
+  elements.departmentFormHeading.textContent = "Departments";
+  elements.saveDepartmentButton.textContent = "Add Department";
+  elements.cancelDepartmentEditButton.hidden = true;
+}
+
+async function saveDepartment() {
+  if (activeCutoffIsReadOnly()) throw new Error("The selected cutoff is completed and read-only.");
+  const name = elements.departmentName.value.trim();
+  const originalName = elements.departmentId.value;
+  if (!name) throw new Error("Enter a department name.");
+  if (name.length > 80) throw new Error("Department names must be 80 characters or fewer.");
+  const existing = originalName
+    ? database.departments.find((department) => department === originalName)
+    : null;
+  if (originalName && !existing) throw new Error("The department no longer exists.");
+  if (database.departments.some((department) => (
+    department !== originalName
+    && department.toLocaleLowerCase() === name.toLocaleLowerCase()
+  ))) {
+    throw new Error("A department with that name already exists.");
+  }
+
+  const next = structuredClone(database);
+  if (existing) {
+    const index = next.departments.indexOf(originalName);
+    next.departments[index] = name;
+    for (const employee of next.clientEmployees) {
+      if (employee.department === originalName) employee.department = name;
+    }
+    for (const task of next.tasks) {
+      if (task.department === originalName) task.department = name;
+    }
+    for (const field of [
+      elements.taskDepartment,
+      elements.taskDepartmentFilter,
+      elements.trackerDepartmentFilter,
+      elements.clientEmployeeDepartment,
+      elements.clientEmployeeDepartmentFilter,
+    ]) {
+      if (field.value === originalName) field.value = name;
+    }
+  } else {
+    next.departments.push(name);
+  }
+  validateDatabase(next);
+  await persist(next);
+  resetDepartmentForm();
+  showToast(existing ? "Department updated." : "Department added.");
+}
+
+async function deleteDepartment(department) {
+  if (activeCutoffIsReadOnly()) throw new Error("The selected cutoff is completed and read-only.");
+  if (!database.departments.includes(department)) return;
+  const usedByEmployee = database.clientEmployees.some((employee) => employee.department === department);
+  const usedByTask = database.tasks.some((task) => task.department === department);
+  if (usedByEmployee || usedByTask) {
+    throw new Error(`Cannot delete ${department} while client employees or tasks still use it.`);
+  }
+  if (!window.confirm(`Delete the ${department} department?`)) return;
+  const next = structuredClone(database);
+  next.departments = next.departments.filter((item) => item !== department);
+  validateDatabase(next);
+  await persist(next);
+  if (elements.departmentId.value === department) resetDepartmentForm();
+  showToast("Department deleted.");
 }
 
 function renderCutoffOptions() {
@@ -2501,80 +4961,6 @@ function selectCutoffReference(select, id, name) {
   select.value = unavailableValue;
 }
 
-function renderCutoffList() {
-  elements.cutoffList.replaceChildren();
-  const cutoffs = [...database.payrollCutoffs].sort((a, b) => (
-    b.startDate.localeCompare(a.startDate) || a.name.localeCompare(b.name)
-  ));
-  const historicalCutoffs = database.cutoffHistory.filter((cutoff) => (
-    database.tasks.some((task) => (
-      (
-        task.cutoffId === cutoff.id
-        && (!task.cutoffName || task.cutoffName === cutoff.name)
-        && !database.payrollCutoffs.some((active) => active.id === cutoff.id && active.name === cutoff.name)
-      )
-      || (
-        task.payrollCreditCutoffId === cutoff.id
-        && (!task.payrollCreditCutoffName || task.payrollCreditCutoffName === cutoff.name)
-        && !database.payrollCutoffs.some((active) => active.id === cutoff.id && active.name === cutoff.name)
-      )
-    ))
-  ));
-  if (!cutoffs.length && !historicalCutoffs.length) {
-    elements.cutoffList.append(emptyMessage("No generated payroll periods."));
-    return;
-  }
-  const currentCutoff = getCurrentCutoff();
-  if (cutoffs.length) {
-    elements.cutoffList.append(makeElement(
-      "p",
-      "hint",
-      `Current period: ${currentCutoff?.name || "Unavailable"}. Showing the latest ${Math.min(8, cutoffs.length)} of ${cutoffs.length} generated periods.`,
-    ));
-  }
-  for (const cutoff of cutoffs.slice(0, 8)) {
-    const card = recordCard();
-    card.append(makeElement("strong", "", cutoff.name));
-    card.append(makeElement("p", "record-meta", `${cutoff.startDate} to ${cutoff.endDate}`));
-    if (cutoff.id === currentCutoff?.id) card.append(makeElement("span", "badge", "Current"));
-    appendCutoffUsage(card, cutoff);
-    elements.cutoffList.append(card);
-  }
-  if (historicalCutoffs.length) {
-    elements.cutoffList.append(makeElement("h3", "historical-cutoff-heading", "Historical Cutoffs In Use"));
-    for (const cutoff of historicalCutoffs) {
-      const card = recordCard();
-      card.append(makeElement("strong", "", cutoff.name));
-      card.append(makeElement("p", "record-meta", `${cutoff.startDate} to ${cutoff.endDate}`));
-      card.append(makeElement("span", "badge", "Historical"));
-      appendCutoffUsage(card, cutoff);
-      elements.cutoffList.append(card);
-    }
-  }
-}
-
-function appendCutoffUsage(card, cutoff) {
-  appendUsageDetails(
-    card,
-    "Tasks using this cutoff",
-    database.tasks
-      .filter((task) => (
-        task.cutoffId === cutoff.id && (!task.cutoffName || task.cutoffName === cutoff.name)
-      ))
-      .map((task) => `${task.employeeName} — ${statusLabel(task.status)}`),
-  );
-  appendUsageDetails(
-    card,
-    "OT credits using this cutoff",
-    database.tasks
-      .filter((task) => (
-        task.payrollCreditCutoffId === cutoff.id
-        && (!task.payrollCreditCutoffName || task.payrollCreditCutoffName === cutoff.name)
-      ))
-      .map((task) => task.employeeName),
-  );
-}
-
 function renderShiftCalendar() {
   if (!database) return;
   elements.shiftCalendarGrid.replaceChildren();
@@ -2584,6 +4970,13 @@ function renderShiftCalendar() {
     const date = toLocalDateInput(new Date(shift.startAt));
     if (!shiftsByDate.has(date)) shiftsByDate.set(date, []);
     shiftsByDate.get(date).push(shift);
+  }
+  const requestsByDate = new Map();
+  for (const request of [...database.hrScheduleRequests].sort((a, b) => (
+    a.date.localeCompare(b.date) || a.employeeName.localeCompare(b.employeeName)
+  ))) {
+    if (!requestsByDate.has(request.date)) requestsByDate.set(request.date, []);
+    requestsByDate.get(request.date).push(request);
   }
 
   if (calendarView === "month") {
@@ -2618,6 +5011,7 @@ function renderShiftCalendar() {
         dateStyle: "full",
       }).format(day));
       appendShiftCards(cell, shiftsByDate.get(dateKey) || []);
+      appendScheduleRequestCards(cell, requestsByDate.get(dateKey) || []);
       elements.shiftCalendarGrid.append(cell);
     }
   } else {
@@ -2662,14 +5056,17 @@ function renderShiftCalendar() {
       if (!templates.length && !dayCell.querySelector(".calendar-lane")) {
         dayCell.append(makeElement("p", "calendar-no-lanes", "Add allowed shift times in Settings."));
       }
+      appendScheduleRequestCards(dayCell, requestsByDate.get(dateKey) || []);
       elements.shiftCalendarGrid.append(dayCell);
     }
   }
 
   const visibleDates = [...elements.shiftCalendarGrid.querySelectorAll("[data-calendar-date]")];
   const visibleDateKeys = new Set(visibleDates.map((day) => day.dataset.calendarDate));
-  if (![...visibleDateKeys].some((date) => (shiftsByDate.get(date) || []).length)) {
-    elements.shiftCalendarGrid.append(emptyMessage("No dated shifts in this period."));
+  if (![...visibleDateKeys].some((date) => (
+    (shiftsByDate.get(date) || []).length || (requestsByDate.get(date) || []).length
+  ))) {
+    elements.shiftCalendarGrid.append(emptyMessage("No dated shifts or HR requests in this period."));
   }
   for (const button of [elements.calendarWeekButton, elements.calendarMonthButton]) {
     button.classList.toggle("active", button.dataset.calendarView === calendarView);
@@ -2735,6 +5132,28 @@ function appendShiftCards(container, shifts, colorIndex = null) {
     card.append(actions);
     container.append(card);
   }
+}
+
+function appendScheduleRequestCards(container, requests) {
+  if (!requests.length) return;
+  const list = makeElement("div", "calendar-hr-requests");
+  list.append(makeElement("span", "calendar-hr-requests-heading", "HR Requests"));
+  for (const request of requests) {
+    const type = request.type === "dayoff"
+      ? "Day Off"
+      : request.type[0].toUpperCase() + request.type.slice(1);
+    const card = makeElement("article", `calendar-hr-request-card is-${request.status}`);
+    card.append(
+      makeElement("strong", "", `${request.employeeName} — ${type}`),
+      makeElement("span", "calendar-hr-request-status", request.status[0].toUpperCase() + request.status.slice(1)),
+    );
+    if (request.managerFollowUp && request.status === "pending") {
+      card.append(makeElement("span", "calendar-hr-request-follow-up", "Manager follow-up"));
+    }
+    if (request.note) card.append(makeElement("span", "calendar-hr-request-note", request.note));
+    list.append(card);
+  }
+  container.append(list);
 }
 
 function getShiftColorIndex(shift) {
@@ -2819,46 +5238,6 @@ function renderShiftTemplateOptions() {
   }
 }
 
-function renderShiftTemplateList() {
-  elements.shiftTemplateList.replaceChildren();
-  const templates = [...database.shiftTemplates].sort((a, b) => (
-    a.startTime.localeCompare(b.startTime) || a.endTime.localeCompare(b.endTime)
-  ));
-  if (!templates.length) {
-    elements.shiftTemplateList.append(emptyMessage("No allowed shift times. Add one to schedule shifts."));
-    return;
-  }
-
-  for (const template of templates) {
-    const card = recordCard();
-    card.append(makeElement("strong", "", formatShiftTemplate(template)));
-    appendUsageDetails(
-      card,
-      "Dated shifts using this time",
-      database.shifts
-        .filter((shift) => getShiftTemplateForCalendar(shift)?.id === template.id)
-        .map((shift) => {
-          const employee = database.employees.find((person) => person.id === shift.employeeId);
-          return `${employee ? fullName(employee) : "Unknown HR employee"} — ${formatDateTime(shift.startAt)}`;
-        }),
-    );
-    const actions = makeElement("div", "record-actions");
-    actions.append(
-      makeButton("Edit", "secondary", () => {
-        elements.shiftTemplateId.value = template.id;
-        elements.templateStartTime.value = template.startTime;
-        elements.templateEndTime.value = template.endTime;
-        elements.saveShiftTemplateButton.textContent = "Save Changes";
-        elements.cancelShiftTemplateEdit.hidden = false;
-        elements.templateStartTime.focus();
-      }),
-      makeButton("Delete", "danger", () => runSafely(() => deleteShiftTemplate(template.id))),
-    );
-    card.append(actions);
-    elements.shiftTemplateList.append(card);
-  }
-}
-
 function renderTasks() {
   elements.taskList.replaceChildren();
   const currentUser = getCurrentUser();
@@ -2870,7 +5249,7 @@ function renderTasks() {
 
   if (!tasks.length) {
     const message = elements.assignedToMeFilter.checked && !currentUser
-      ? "Set the current user from the HR Employees page to view tasks assigned to you."
+      ? "Set Current User in Settings to view tasks assigned to you."
       : "No task details match the selected filters.";
     elements.taskList.append(emptyMessage(message));
     return;
@@ -2965,6 +5344,65 @@ function getVisibleTasks() {
     ) return false;
     return true;
   }).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+}
+
+async function exportClientEmployees() {
+  if (!window.ExcelJS) throw new Error("The Excel workbook library could not be loaded.");
+  const workbook = new window.ExcelJS.Workbook();
+  workbook.creator = "HR Operations Handoff";
+  workbook.created = new Date();
+  const worksheet = workbook.addWorksheet("Client Employees");
+  worksheet.columns = [
+    { header: "Employee Name", key: "name", width: 32 },
+    { header: "Department", key: "department", width: 24 },
+    { header: "Position", key: "position", width: 30 },
+    { header: "Original Name", key: "originalName", width: 32 },
+  ];
+  worksheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+  worksheet.getRow(1).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF005A9E" },
+  };
+  const employees = [...database.clientEmployees].sort((a, b) => a.name.localeCompare(b.name));
+  for (const employee of employees) {
+    worksheet.addRow([employee.name, employee.department, employee.position || "", employee.name]);
+  }
+  worksheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: Math.max(1, employees.length + 1), column: 4 },
+  };
+  const buffer = await workbook.xlsx.writeBuffer();
+  downloadWorkbook(buffer, "client-employees.xlsx");
+  showToast(`${employees.length} client employee${employees.length === 1 ? "" : "s"} exported.`);
+}
+
+async function importClientEmployees(file) {
+  if (activeCutoffIsReadOnly()) throw new Error("The selected cutoff is completed and read-only.");
+  if (!window.ExcelJS) throw new Error("The Excel workbook library could not be loaded.");
+  try {
+    const workbook = new window.ExcelJS.Workbook();
+    await workbook.xlsx.load(await file.arrayBuffer());
+    const worksheet = workbook.getWorksheet("Client Employees") || workbook.worksheets[0];
+    if (!worksheet) throw new Error("The workbook does not contain a Client Employees worksheet.");
+    const rowErrors = [];
+    const imported = parseClientEmployeeWorksheet(worksheet, rowErrors);
+    if (rowErrors.length) {
+      throw new Error(`Import cancelled; no rows were saved.\n${rowErrors.slice(0, 8).join("\n")}`);
+    }
+    if (!imported.length) throw new Error("The workbook contains no client employee rows to import.");
+    const next = structuredClone(database);
+    const addedDepartmentCount = addImportedDepartments(next, imported);
+    for (const employee of imported) applyImportedClientEmployee(next, employee);
+    validateDatabase(next);
+    await persist(next);
+    const departmentMessage = addedDepartmentCount
+      ? ` Added ${addedDepartmentCount} new department${addedDepartmentCount === 1 ? "" : "s"}.`
+      : "";
+    showToast(`Imported ${imported.length} client employee${imported.length === 1 ? "" : "s"}.${departmentMessage}`);
+  } finally {
+    elements.clientEmployeeImportFile.value = "";
+  }
 }
 
 async function exportTasks() {
@@ -3073,6 +5511,7 @@ async function exportTasks() {
     ["Client Employee tasks require Employee / Task Name, Department, Status, and Task Cutoff. Ad Hoc tasks require a name and status; Department and Task Cutoff are optional."],
     [`Allowed statuses: ${TASK_STATUSES.map(statusLabel).join(", ")}.`],
     [`Configured departments: ${database.departments.join(", ")}.`],
+    ["Departments on imported Client Employees rows are added to Settings when they are not already configured."],
     [`Configured occurrence days: ${database.cutoffOccurrenceDays.join(", ")}.`],
     ["The current period is generated from the current date. For 15 and 30, periods run from day 1–15 and day 16–month-end."],
     [`OT amount is OT Hours × hourly-equivalent rate × OT Multiplier, rounded to two decimals. Daily rates divide by ${database.overtimeSettings.hoursPerWorkday} hours per workday; monthly rates divide by ${database.overtimeSettings.workdaysPerMonth} workdays × ${database.overtimeSettings.hoursPerWorkday} hours. OT Hourly Equivalent preserves each saved calculation.`],
@@ -3107,6 +5546,7 @@ async function importTasks(file) {
     const importedClientEmployees = clientEmployeesWorksheet
       ? parseClientEmployeeWorksheet(clientEmployeesWorksheet, rowErrors)
       : [];
+    const importedDepartments = importedClientEmployees.map((employee) => employee.department);
 
     if (tasksWorksheet) {
       const columns = mapTaskExcelColumns(tasksWorksheet.getRow(1));
@@ -3123,11 +5563,11 @@ async function importTasks(file) {
       }
       const currentUser = getCurrentUser();
       if (taskRows.length && !currentUser) {
-        throw new Error("Set the current HR user from the HR Employees page before importing tasks.");
+        throw new Error("Set Current User in Settings before importing tasks.");
       }
       for (const { row, rowNumber } of taskRows) {
         try {
-          const task = parseTaskExcelRow(row, columns, currentUser);
+          const task = parseTaskExcelRow(row, columns, currentUser, importedDepartments);
           if (seenIds.has(task.id)) throw new Error(`Task ID "${task.id}" appears more than once in this workbook.`);
           seenIds.add(task.id);
           importedTasks.push(task);
@@ -3144,6 +5584,7 @@ async function importTasks(file) {
     }
 
     const next = structuredClone(database);
+    const addedDepartmentCount = addImportedDepartments(next, importedClientEmployees);
     for (const task of importedTasks) {
       const index = next.tasks.findIndex((item) => item.id === task.id);
       if (index >= 0) next.tasks[index] = task;
@@ -3171,6 +5612,9 @@ async function importTasks(file) {
     if (importedClientEmployees.length) {
       importedParts.push(`${importedClientEmployees.length} client employee${importedClientEmployees.length === 1 ? "" : "s"}`);
     }
+    if (addedDepartmentCount) {
+      importedParts.push(`${addedDepartmentCount} new department${addedDepartmentCount === 1 ? "" : "s"}`);
+    }
     showToast(`Imported ${importedParts.join(" and ")}.`);
   } finally {
     elements.taskImportFile.value = "";
@@ -3187,6 +5631,7 @@ function parseClientEmployeeWorksheet(worksheet, rowErrors) {
   const imported = [];
   const seenNames = new Set();
   const seenOriginalNames = new Set();
+  const importedDepartments = [];
   for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
     const row = worksheet.getRow(rowNumber);
     if (isBlankExcelRow(row)) continue;
@@ -3197,12 +5642,20 @@ function parseClientEmployeeWorksheet(worksheet, rowErrors) {
       };
       const name = String(value("name") ?? "").trim();
       const departmentValue = String(value("department") ?? "").trim();
+      const position = columns.has("position")
+        ? String(value("position") ?? "").trim()
+        : undefined;
       const originalName = String(value("originalName") ?? "").trim();
-      const department = database.departments.find((item) => (
+      const existingDepartment = database.departments.find((item) => (
         item.toLocaleLowerCase() === departmentValue.toLocaleLowerCase()
       ));
       if (!name) throw new Error("Employee Name is required.");
-      if (!department) throw new Error(`Department "${departmentValue}" is not configured.`);
+      if (!departmentValue) throw new Error("Department is required.");
+      if (departmentValue.length > 80) throw new Error("Department must be 80 characters or fewer.");
+      const department = existingDepartment
+        || importedDepartments.find((item) => item.toLocaleLowerCase() === departmentValue.toLocaleLowerCase())
+        || departmentValue;
+      if (position?.length > 120) throw new Error("Position must be 120 characters or fewer.");
       const normalizedName = name.toLocaleLowerCase();
       const normalizedOriginal = (originalName || name).toLocaleLowerCase();
       if (seenNames.has(normalizedName)) throw new Error(`Employee Name "${name}" appears more than once.`);
@@ -3211,12 +5664,31 @@ function parseClientEmployeeWorksheet(worksheet, rowErrors) {
       }
       seenNames.add(normalizedName);
       seenOriginalNames.add(normalizedOriginal);
-      imported.push({ name, department, originalName });
+      if (!existingDepartment && !importedDepartments.some((item) => (
+        item.toLocaleLowerCase() === department.toLocaleLowerCase()
+      ))) {
+        importedDepartments.push(department);
+      }
+      imported.push({ name, department, position, originalName });
     } catch (error) {
       rowErrors.push(`Client Employees row ${rowNumber}: ${error.message}`);
     }
   }
   return imported;
+}
+
+function addImportedDepartments(databaseValue, importedEmployees) {
+  let addedCount = 0;
+  for (const employee of importedEmployees) {
+    if (databaseValue.departments.some((department) => (
+      department.toLocaleLowerCase() === employee.department.toLocaleLowerCase()
+    ))) {
+      continue;
+    }
+    databaseValue.departments.push(employee.department);
+    addedCount += 1;
+  }
+  return addedCount;
 }
 
 function mapClientEmployeeExcelColumns(headerRow) {
@@ -3226,6 +5698,7 @@ function mapClientEmployeeExcelColumns(headerRow) {
     employeename: "name",
     name: "name",
     department: "department",
+    position: "position",
     originalname: "originalName",
   };
   const columns = new Map();
@@ -3252,13 +5725,21 @@ function applyImportedClientEmployee(databaseValue, imported) {
     const previousName = existing.name;
     existing.name = imported.name;
     existing.department = imported.department;
+    if (imported.position !== undefined) existing.position = imported.position;
     renameClientEmployeeTasks(databaseValue.tasks, previousName, imported.name);
+    for (const record of databaseValue.employeeCutoffRecords) {
+      if (record.employeeName.toLocaleLowerCase() === previousName.toLocaleLowerCase()) {
+        record.employeeName = imported.name;
+      }
+    }
   } else if (duplicate) {
     duplicate.department = imported.department;
+    if (imported.position !== undefined) duplicate.position = imported.position;
   } else {
     databaseValue.clientEmployees.push({
       name: imported.name,
       department: imported.department,
+      position: imported.position || "",
     });
   }
 }
@@ -3315,7 +5796,7 @@ function mapTaskExcelColumns(headerRow) {
   return columns;
 }
 
-function parseTaskExcelRow(row, columns, currentUser) {
+function parseTaskExcelRow(row, columns, currentUser, importedDepartments = []) {
   const cell = (name) => {
     const columnNumber = columns.get(name);
     return columnNumber ? excelCellValue(row.getCell(columnNumber).value) : null;
@@ -3328,7 +5809,7 @@ function parseTaskExcelRow(row, columns, currentUser) {
   const existing = existingId ? database.tasks.find((task) => task.id === existingId) : null;
   const id = existingId || newId();
   const employeeName = text("employeeName");
-  const department = text("department");
+  const departmentValue = text("department");
   const status = text("status").toLocaleLowerCase();
   const cutoffName = text("cutoffName");
   const cutoffDefinitions = [...database.payrollCutoffs, ...database.cutoffHistory];
@@ -3342,16 +5823,19 @@ function parseTaskExcelRow(row, columns, currentUser) {
   const isAdHoc = taskType
     ? taskType === "ad hoc" || taskType === "adhoc"
     : Boolean(existing?.isAdHoc);
-  if (!employeeName || (!isAdHoc && (!department || !cutoffName))) {
+  if (!employeeName || (!isAdHoc && (!departmentValue || !cutoffName))) {
     throw new Error(isAdHoc
       ? "Ad Hoc Task Name is required."
       : "Client Employee, Department, and Task Cutoff are required.");
   }
   if (!TASK_STATUSES.includes(status)) throw new Error(`Unknown status "${text("status")}".`);
-  if (department && !database.departments.some((item) => (
-    item.toLocaleLowerCase() === department.toLocaleLowerCase()
+  const department = database.departments.concat(importedDepartments)
+    .find((item) => item.toLocaleLowerCase() === departmentValue.toLocaleLowerCase())
+    || departmentValue;
+  if (departmentValue && !database.departments.concat(importedDepartments).some((item) => (
+    item.toLocaleLowerCase() === departmentValue.toLocaleLowerCase()
   ))) {
-    throw new Error(`Department "${department}" is not configured in Settings.`);
+    throw new Error(`Department "${departmentValue}" is not configured in Settings.`);
   }
   const cutoff = cutoffName
     ? cutoffByName(cutoffName)
@@ -3808,13 +6292,6 @@ function resetEmployeeForm() {
   elements.cancelEmployeeEdit.hidden = true;
 }
 
-function resetDepartmentForm() {
-  elements.departmentForm.reset();
-  elements.departmentId.value = "";
-  elements.saveDepartmentButton.textContent = "Add Department";
-  elements.cancelDepartmentEdit.hidden = true;
-}
-
 function resetShiftForm() {
   elements.shiftForm.reset();
   elements.shiftId.value = "";
@@ -3827,10 +6304,16 @@ function resetShiftForm() {
 }
 
 function showPanel(panelId) {
+  const visiblePanelIds = new Set([
+    "cutoffTrackerPanel",
+    "myHrLogPanel",
+    "resignedEmployeesPanel",
+    "handoffReportsPanel",
+    "clientEmployeesPanel",
+    "settingsPanel",
+  ]);
+  if (!visiblePanelIds.has(panelId)) panelId = "cutoffTrackerPanel";
   if (panelId !== "tasksPanel" && !elements.taskEditorPanel.hidden) closeTaskEditor(false);
-  if (panelId !== "employeesPanel" && !elements.employeeEditorPanel.hidden) {
-    closeEmployeeEditor(false);
-  }
   if (panelId !== "clientEmployeesPanel" && !elements.clientEmployeeEditorPanel.hidden) {
     closeClientEmployeeEditor(false);
   }
