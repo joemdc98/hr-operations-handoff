@@ -110,6 +110,7 @@ Developed by **Joem De La Cruz** with assistance from **GitHub Copilot**.
 ## Future Enhancements
 
 - **Resigned Employee Clearance and Final Pay Tracking:** Track employee clearance and final pay status.
+- **Daily Employee Attendance Tracking:** Track employee attendance per day (e.g. Leave, Back to work, Absent).
 - **Service Charge Distribution:** Track and distribute service charges to the client employees.
 - **Shift Handoff Report:** Show the incoming HR representative completed and pending items for their shift.
-- **Cutoff Summary Reports:** Summarize HR activity and client-employee tasks by payroll cutoff, with expandable task details and the HR representative who worked on each item.
+- **Cutoff Summary Reports:** Summarize HR activity and client-employee tasks and attendance by payroll cutoff, with expandable task details and the HR representative who worked on each item.
