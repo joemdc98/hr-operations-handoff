@@ -1,28 +1,114 @@
-# HR Task and Shift Handoff
+# HR Operations Handoff
 
-A Chrome/Edge Manifest V3 extension for tracking client-employee tasks and making shift handoffs available to the next HR representative. It uses a user-selected local folder as its data store and does not sign in to OneDrive or another cloud service.
+## Welcome
 
-## Set up
+Use this extension to record HR tasks, track shifts, and help the next HR representative see what still needs attention. The client name can be changed in **Settings**, so the same extension can be used for different clients.
 
-1. Load this directory as an unpacked extension in a Chromium-based browser.
-2. Click the extension icon to open or focus the tracker in a full browser tab. Choose a local folder. The last selected folder is remembered and loaded automatically when browser permission is still granted; after loading, change the folder from **Settings**. If permission expired, choose the folder again from the initial prompt. If the folder does not contain `hr-shift-handoff.json`, the extension creates the database and opens **HR Employees**.
-3. Under **HR Employees**, add employees with first and last names, then select **Set as Current User** on the appropriate employee card. The employee cards are shown in a separate full-width grid below the entry form. Confirm or change the client name and payroll cutoff settings in **Settings**. New tasks are assigned to the current HR user by default; choose another HR employee for reassignment or choose a reviewer for **For Review** tasks. Reviewer assignment does not require a scheduled shift.
-4. Use **Dated Shifts** to track shifts if needed. The calendar opens in Week view and remembers the last selected view in the browser profile. Different shift times use distinct shades of blue for quick identification; cards can be dragged to another date or shift-time lane. Use **Maximize Calendar** to enter browser full screen. Add and edit shifts in the calendar dialog; enter overtime as hours beyond the scheduled shift end. The default cutoff days are 15 and 30, generating periods 1–15 and 16–month-end. The current period is preselected for new client-employee tasks and dashboard; when a completed task is saved, its completion time is recorded and its cutoff defaults to that date. Changing cutoff days does not reassign existing task or OT cutoff values; historical cutoffs remain visible. If a task still refers to a historical cutoff that is no longer generated, choose a current cutoff before saving it. Cutoff days can be changed to any unique days from 1 to 31.
-5. Add client employees and their required default departments under **Client Employees**. Search the roster by name or filter it by department. Click an employee name to edit it; you can also add or delete roster entries. Deletion is blocked while the employee is referenced by a task. Standard task entry only accepts a saved client employee and does not change the roster. Selecting an employee locks the name and automatically selects their department; use **Clear** to search for another employee. When you select a different employee while editing a task, the task saves automatically and stays open. New tasks still require **Save Task**. The department is not editable for standard tasks. The info icon beside **Client Employee** explains this workflow. Enable **Ad Hoc Task** to enter a free-form task name; its department and payroll cutoff are optional. Ad hoc tasks are identified by an **Ad Hoc** badge on the dashboard. Enter remarks and a status. Statuses are **To Do**, **In Progress**, **For Review**, and **Completed**. OT details are available for in-progress, for-review, and completed tasks. Task cards are the main dashboard view. The header shows separate Payroll Tasks and Ad Hoc Tasks counts that update with the active filters, and **Add Task** is aligned to the right of the dashboard heading. A task with the same name, department, and cutoff as another task cannot be added; edit the existing task instead. **Filters and Actions** starts collapsed; expand it to filter by department, status, or cutoff; toggle **Assigned to Me** (unchecked by default); or import and export tasks. The sticky filter/action bar stays above both task cards and the editor. Filter choices and whether this section is expanded are remembered. Click a task card to open the task editor on the right; use its close button to return focus to the dashboard. The editor's expandable audit section shows the last update and status history. The next representative can select **Assigned to Me** to see their tasks.
-6. For a completed task with overtime, enter hours, choose whether the base rate is hourly, daily, or monthly, enter the rate, and set the multiplier. Hourly rates are used directly; daily rates are divided by configured hours per workday; monthly rates are divided by configured workdays per month and hours per workday. Defaults are 8 hours and 26 workdays, configurable under **Settings**. OT amounts are calculated and cannot be edited. The last saved OT hours, rate, unit, and multiplier are reused when marking a new task completed. Mark whether the overtime was credited to payroll and select the payroll cutoff where it was credited.
+Your records are saved in a file named `hr-shift-handoff.json` inside a folder you choose. The extension does not require a OneDrive sign-in.
 
-Use the **Payroll cutoff view** to switch between generated periods and view prior task details. Day 30 in a final occurrence means month-end (including day 31); dates beyond a shorter month's length move to that month's last day. Saving the schedule creates new periods and retains cutoff definitions still referenced by saved tasks as historical data.
+## First-Time Setup
 
-**Import Excel** accepts `.xlsx` workbooks with a `Tasks` worksheet, a `Client Employees` worksheet, or both. **Export Excel** includes both task details and the client employee roster; check **Exclude completed tasks from export** to omit completed task rows. If no tasks match, it downloads a template workbook that still includes the roster. Keep the `Task ID` column to update existing tasks on import; leave it blank for new tasks. Task workbooks include **Task Type**, **Employee / Task Name**, and **Assigned To**; old task workbook headers remain supported. Ad hoc names are not added to the client employee roster. On the `Client Employees` sheet, edit **Employee Name** or **Department** to update a roster entry, retaining **Original Name** when renaming; leave **Original Name** blank for new employees. Imports add or update roster entries but do not delete omitted employees. Manage deletions in **Client Employees**. Task imports still require the current HR user to be set, while roster-only imports do not. New workbooks include rate unit and hourly-equivalent columns; older workbooks with **OT Hourly Rate** remain supported. Standard tasks require configured departments and payroll cutoffs; historical task and OT cutoff assignments can also be imported and retained. Ad hoc tasks may omit department or cutoff, but supplied values must be configured. The workbook includes an Instructions sheet.
+### Install the Extension
 
-HR employee records, departments, allowed shift times, cutoff occurrence days, and overtime conversion values can be managed in **Settings** and **HR employees**. Management lists show expandable references to tasks, shifts, cutoffs, and departments that use each value. Deleting a department, client employee, HR employee, dated shift, or allowed shift time is blocked while records reference it; reassign or remove those references first. A stale HR assignment, shift time, or cutoff is shown in the editor and must be replaced with a configured value before saving. Client name, HR roster, client employee suggestions, departments, generated and historical cutoffs, overtime defaults, shifts, and tasks are stored in the selected JSON file. The extension requests read/write permission for that folder; browser permission may need to be renewed by selecting it again.
+An IT or support person may need to install the extension once for you:
 
-The client name in the tracker is configurable in **Settings**. The browser's installed-extension listing uses the default name in `manifest.json`; changing that listing requires changing the manifest and reloading the extension.
+1. Open Google Chrome and go to `chrome://extensions`. In Microsoft Edge, go to `edge://extensions`.
+2. Turn on **Developer mode**.
+3. Select **Load unpacked** and choose the extension folder (the folder containing `manifest.json`).
+4. Select the extension icon to open **HR Operations Handoff**.
 
-The database file is local to the chosen folder. Each browser profile must select that folder separately. This starter does not provide cloud synchronization or coordinate simultaneous edits from multiple devices, so avoid editing the same file concurrently.
+### Choose Where Records Are Saved
+
+1. When asked, choose a folder for the HR records.
+2. Allow the browser to read and write files in that folder.
+3. The extension creates `hr-shift-handoff.json` there if it does not already exist.
+
+The browser remembers the folder. If access expires, choose the folder again. You can choose another folder later from **Settings**.
+
+### Add HR Employees
+
+1. Open **HR Employees** and select **Add HR Employee**.
+2. Enter the employee's first and last name, then save.
+3. On the appropriate employee card, select **Set as Current User**. This tells the extension who is entering and updating tasks on this browser.
+
+The HR Employees page has a name search. Select **Add HR Employee** or an employee card to open the editor. Close it with the X button or select the same card again.
+
+### Review Settings
+
+In **Settings**:
+
+- Set the client name shown in the extension.
+- Check the departments, allowed shift times, and payroll cutoff days.
+- The default cutoff days, 15 and 30, create periods for days 1–15 and day 16 through the end of the month.
+
+Changing cutoff days will not change cutoffs already saved on tasks. If an old cutoff is no longer part of the schedule, it will still be shown; choose a current cutoff before saving an edited task.
+
+## Everyday Use
+
+### Add or Update a Task
+
+1. Open **Task Dashboard** and select **Add Task**. To update a task, select its card.
+2. For a regular task, choose a saved client employee. Their default department is filled in for you.
+3. Choose a status, payroll cutoff, and HR employee responsible for the task. New tasks are assigned to the current HR user by default. **For Review** tasks can be assigned to a reviewer; a scheduled shift is not required.
+4. Add notes if needed and save.
+
+The dashboard has filters for cutoff, status, department, and **Assigned to Me**. The Payroll Tasks and Ad Hoc Tasks counts update when you change the filters. Select a task card to open its details; the editor shows the last update and status history.
+
+The same name, department, and cutoff combination cannot be saved on more than one task. Open the existing task to update it instead.
+
+### Add an Ad Hoc Task
+
+Turn on **Ad Hoc Task** in the task editor to enter a task name that is not a client employee. Department and cutoff are optional. Ad hoc tasks are marked with an **Ad Hoc** badge on the dashboard.
+
+### Record Overtime
+
+Overtime details are available for tasks that are **In Progress**, **For Review**, or **Completed**. Enter the OT hours, rate, and multiplier. The extension calculates the amount. If overtime was credited to payroll, mark it as credited and select the cutoff used.
+
+You can set the hours-per-workday and workdays-per-month values in **Settings**. These are used when converting daily or monthly rates to an hourly rate.
+
+### Track Dated Shifts
+
+Open **Dated Shifts** to add or view employee shifts. Set the allowed shift times in **Settings** first. The calendar opens in Week view; use the Month and Week buttons to change views. You can move a shift by dragging it to another date or time. Enter overtime as the number of hours worked beyond the planned shift end.
+
+## Manage Employees
+
+### Client Employees
+
+Open **Client Employees** to search by name or filter by department. Select **Add Client Employee** or a card to open the editor beside the employee cards. Close the editor with the X button or select the same card again.
+
+Each client employee needs a department. When adding a regular task, choosing a saved employee fills in that employee's department. Use **Clear** in the task editor to search for a different employee.
+
+You cannot delete a client employee while a task refers to them. The same protection applies to HR employees, departments, dated shifts, and allowed shift times that are in use.
+
+### HR Employees
+
+HR employee names can be searched. Select a card to edit the employee. Cards also show **Set as Current User** when appropriate. An HR employee cannot be deleted while they are the current user or are referenced by a task or dated shift.
+
+## Import and Export Excel Files
+
+The extension uses `.xlsx` workbooks with a **Tasks** sheet, a **Client Employees** sheet, or both.
+
+- Select **Export Excel** in the Task Dashboard's **Filters and Actions** section. The export follows the current dashboard filters. Use **Exclude Completed Tasks from Export** to leave completed tasks out.
+- Select **Import Excel** to add or update tasks and client employees. The current HR user must be set before importing tasks. A roster-only workbook does not require it.
+- Keep **Task ID** when updating a task. Leave it blank to add a new task.
+- To rename a client employee in the workbook, keep their **Original Name** unchanged. Leave **Original Name** blank for a new employee.
+- Import adds or updates employees; it does not delete employees omitted from the workbook.
+
+If no tasks match the export filters, the extension downloads a workbook template that still includes the client employee list. The workbook contains an **Instructions** sheet.
+
+## Keep Your Records Safe
+
+- Make a backup copy of `hr-shift-handoff.json` regularly.
+- Do not rename or delete the file while using the extension.
+- The extension does not automatically sync or combine simultaneous edits. Avoid having multiple people edit the same data file at the same time.
+- Each browser profile may need to be given access to the chosen folder separately.
+
+## About
+
+Developed by **Joem De La Cruz** with assistance from **GitHub Copilot**.
 
 ## Future Enhancements
 
 - **Service Change Distribution:** Track and distribute service changes to the appropriate HR representatives.
-- **Shift Handoff Report:** Give the incoming HR representative a report of completed and pending items for their shift.
-- **Cutoff Summary Reports:** Summarize HR activity and client-employee tasks by payroll cutoff. Expand report rows to see task details and which HR representative worked on each item.
+- **Shift Handoff Report:** Show the incoming HR representative completed and pending items for their shift.
+- **Cutoff Summary Reports:** Summarize HR activity and client-employee tasks by payroll cutoff, with expandable task details and the HR representative who worked on each item.

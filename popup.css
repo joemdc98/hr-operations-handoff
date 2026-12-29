@@ -189,17 +189,8 @@ h3 {
   gap: 28px;
 }
 
-.employee-management {
-  display: grid;
-  gap: 24px;
-}
-
-.employee-management > form {
-  width: min(100%, 560px);
-}
-
 #employeeList.employee-card-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   align-content: start;
   margin-top: 0;
 }
@@ -208,8 +199,46 @@ h3 {
   grid-column: 1 / -1;
 }
 
+.task-workspace.has-task-editor #employeeList {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .employee-card-grid .record-actions {
   flex-wrap: wrap;
+}
+
+.hr-employee-form {
+  align-items: start;
+}
+
+.hr-employee-card {
+  cursor: pointer;
+}
+
+.hr-employee-card-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  color: #202124;
+  background: transparent;
+  text-align: left;
+}
+
+.hr-employee-card-main:hover {
+  background: transparent;
+}
+
+.hr-employee-card-main strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hr-employee-card:hover {
+  border-color: #83b4d7;
+  background: #f9fcfe;
 }
 
 #settingsPanel {
@@ -508,6 +537,10 @@ label > .hint {
 
 .task-form {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.client-employee-form {
+  align-items: start;
 }
 
 .task-form > .task-form-heading,
@@ -1006,78 +1039,68 @@ button:disabled {
   gap: 12px;
 }
 
-.client-employee-list {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid #dce6f1;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 2px 7px rgb(60 90 130 / 6%);
-}
-
 .client-employee-list-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(180px, 1fr);
   gap: 12px;
-  padding: 12px;
-  border-bottom: 1px solid #e5e5e5;
 }
 
-.client-employee-table-header,
-.client-employee-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+#clientEmployeeList.client-employee-card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  align-content: start;
+  margin-top: 0;
 }
 
-.client-employee-table-header {
-  border-bottom: 1px solid #e5e5e5;
-  background: #f3f5f7;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.client-employee-rows {
-  display: grid;
-}
-
-.client-employee-rows > .empty-message {
+#clientEmployeeList > .empty-message {
   grid-column: 1 / -1;
 }
 
-.client-employee-row:not(:last-child) {
-  border-bottom: 1px solid #e5e5e5;
+.client-employee-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  cursor: pointer;
 }
 
-.client-employee-row > .record-usage-details {
+.client-employee-card-main {
+  display: grid;
+  grid-column: 1;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  color: #202124;
+  background: transparent;
+  text-align: left;
+}
+
+.client-employee-card-main:hover {
+  background: transparent;
+}
+
+.client-employee-card-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.client-employee-card-main .client-employee-department {
+  color: #616161;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.client-employee-card > .danger {
+  justify-self: end;
+}
+
+.client-employee-card > .record-usage-details {
   grid-column: 1 / -1;
   padding-top: 6px;
   border-top: 1px solid #e5e5e5;
 }
 
-.client-employee-edit-trigger {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  color: #005a9e;
-  background: transparent;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.client-employee-edit-trigger:hover {
-  text-decoration: underline;
-}
-
 .client-employee-department {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.client-employee-row .danger {
-  justify-self: end;
 }
 
 .record-card {
@@ -1149,12 +1172,21 @@ button:disabled {
   background: #f9fcfe;
 }
 
-.task-card.is-selected {
+.client-employee-card:hover {
+  border-color: #83b4d7;
+  background: #f9fcfe;
+}
+
+.task-card.is-selected,
+.client-employee-card.is-selected,
+.hr-employee-card.is-selected {
   border-color: #1a73e8;
   box-shadow: 0 0 0 3px #d2e3fc;
 }
 
-.task-workspace.has-task-editor #taskList {
+.task-workspace.has-task-editor #taskList,
+.task-workspace.has-task-editor #clientEmployeeList,
+.task-workspace.has-task-editor #employeeList {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -1324,20 +1356,6 @@ code {
 
   .client-employee-list-toolbar {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .client-employee-table-header,
-  .client-employee-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .client-employee-table-header span:last-child {
-    display: none;
-  }
-
-  .client-employee-row .danger {
-    grid-column: 2;
-    justify-self: start;
   }
 
   .task-form {

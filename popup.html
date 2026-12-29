@@ -229,70 +229,102 @@
       </section>
 
       <section id="clientEmployeesPanel" class="panel" hidden>
-        <h2>Client Employees</h2>
+          <div class="task-dashboard-heading">
+            <h2>Client Employees</h2>
+            <button id="addClientEmployeeButton" class="primary" type="button">Add Client Employee</button>
+          </div>
         <p class="hint">Only saved client employees can be assigned to tasks.</p>
-        <div class="management-columns">
-          <form id="clientEmployeeForm">
-            <input id="clientEmployeeOriginalName" type="hidden">
-            <label>
-              Employee Name
-              <input id="clientEmployeeName" required maxlength="120">
-            </label>
-            <label>
-              Department
-              <select id="clientEmployeeDepartment" required>
-                <option value="">Choose a Department</option>
-              </select>
-              <span class="hint">Required. Saved as this employee's default department.</span>
-            </label>
-            <div class="button-row">
-              <button id="saveClientEmployeeButton" class="primary" type="submit">Add Client Employee</button>
-              <button id="cancelClientEmployeeEdit" class="secondary" type="button" hidden>Cancel Edit</button>
-            </div>
-          </form>
-          <div class="client-employee-list">
-            <div class="client-employee-list-toolbar">
-              <label>
-                Search Client Employees
-                <input id="clientEmployeeSearch" type="search" placeholder="Search by name">
-              </label>
-              <label>
-                Filter by Department
-                <select id="clientEmployeeDepartmentFilter">
-                  <option value="">All Departments</option>
-                </select>
-              </label>
-            </div>
-            <div class="client-employee-table-header" aria-hidden="true">
-              <span>Employee Name</span>
-              <span>Department</span>
-              <span>Actions</span>
-            </div>
-            <div id="clientEmployeeList" class="client-employee-rows" aria-live="polite"></div>
+          <div id="clientEmployeeWorkspace" class="task-workspace">
+            <details id="clientEmployeeFiltersDetails" class="task-filters">
+              <summary id="clientEmployeeFiltersSummary">Search and Filters</summary>
+              <div class="task-filter-content client-employee-list-toolbar">
+                <label>
+                  Search Client Employees
+                  <input id="clientEmployeeSearch" type="search" placeholder="Search by name">
+                </label>
+                <label>
+                  Filter by Department
+                  <select id="clientEmployeeDepartmentFilter">
+                    <option value="">All Departments</option>
+                  </select>
+                </label>
+              </div>
+            </details>
+            <section class="task-reports" aria-label="Client Employees">
+              <div id="clientEmployeeList" class="record-list client-employee-card-grid" aria-live="polite"></div>
+            </section>
+            <aside id="clientEmployeeEditorPanel" class="task-editor-panel" aria-label="Client Employee Details" hidden>
+              <form id="clientEmployeeForm" class="task-form client-employee-form">
+                <input id="clientEmployeeOriginalName" type="hidden">
+                <div class="task-form-heading">
+                  <h3 id="clientEmployeeFormHeading">Add Client Employee</h3>
+                  <div class="task-form-heading-actions">
+                    <button id="closeClientEmployeeEditorButton" class="icon-button" type="button" aria-label="Close Client Employee Details" title="Close Client Employee Details">&times;</button>
+                  </div>
+                </div>
+                <label>
+                  Employee Name
+                  <input id="clientEmployeeName" required maxlength="120">
+                </label>
+                <label>
+                  Department
+                  <select id="clientEmployeeDepartment" required>
+                    <option value="">Choose a Department</option>
+                  </select>
+                  <span class="hint">Required. Saved as this employee's default department.</span>
+                </label>
+                <div class="button-row">
+                  <button id="saveClientEmployeeButton" class="primary" type="submit">Add Client Employee</button>
+                  <button id="cancelClientEmployeeEdit" class="secondary" type="button" hidden>Cancel</button>
+                </div>
+              </form>
+            </aside>
           </div>
         </div>
       </section>
 
       <section id="employeesPanel" class="panel" hidden>
-        <h2>HR Employees</h2>
+        <div class="task-dashboard-heading">
+          <h2>HR Employees</h2>
+          <button id="addEmployeeButton" class="primary" type="button">Add HR Employee</button>
+        </div>
         <p class="hint">Add HR employees with first and last names, then select Set as Current User on that employee's card.</p>
-        <div class="employee-management">
-          <form id="employeeForm">
-            <input id="employeeId" type="hidden">
-            <label>
-              First Name
-              <input id="employeeFirstName" required maxlength="80">
-            </label>
-            <label>
-              Last Name
-              <input id="employeeLastName" required maxlength="80">
-            </label>
-            <div class="button-row">
-              <button id="saveEmployeeButton" class="primary" type="submit">Add Employee</button>
-              <button id="cancelEmployeeEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+        <div id="employeeWorkspace" class="task-workspace">
+          <details id="employeeFiltersDetails" class="task-filters">
+            <summary id="employeeFiltersSummary">Search and Filters</summary>
+            <div class="task-filter-content">
+              <label class="hr-employee-search">
+                Search HR Employees
+                <input id="employeeSearch" type="search" placeholder="Search by name">
+              </label>
             </div>
-          </form>
-          <div id="employeeList" class="record-list employee-card-grid" aria-live="polite"></div>
+          </details>
+          <section class="task-reports" aria-label="HR Employees">
+            <div id="employeeList" class="record-list employee-card-grid" aria-live="polite"></div>
+          </section>
+          <aside id="employeeEditorPanel" class="task-editor-panel" aria-label="HR Employee Details" hidden>
+            <form id="employeeForm" class="task-form hr-employee-form">
+              <input id="employeeId" type="hidden">
+              <div class="task-form-heading">
+                <h3 id="employeeFormHeading">Add HR Employee</h3>
+                <div class="task-form-heading-actions">
+                  <button id="closeEmployeeEditorButton" class="icon-button" type="button" aria-label="Close HR Employee Details" title="Close HR Employee Details">&times;</button>
+                </div>
+              </div>
+              <label>
+                First Name
+                <input id="employeeFirstName" required maxlength="80">
+              </label>
+              <label>
+                Last Name
+                <input id="employeeLastName" required maxlength="80">
+              </label>
+              <div class="button-row">
+                <button id="saveEmployeeButton" class="primary" type="submit">Add HR Employee</button>
+                <button id="cancelEmployeeEdit" class="secondary" type="button" hidden>Cancel</button>
+              </div>
+            </form>
+          </aside>
         </div>
       </section>
 

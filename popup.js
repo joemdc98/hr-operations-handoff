@@ -89,6 +89,13 @@ const elements = {
   clientEmployeeDepartment: document.getElementById("clientEmployeeDepartment"),
   clientEmployeeSearch: document.getElementById("clientEmployeeSearch"),
   clientEmployeeDepartmentFilter: document.getElementById("clientEmployeeDepartmentFilter"),
+  clientEmployeeWorkspace: document.getElementById("clientEmployeeWorkspace"),
+  clientEmployeeFiltersDetails: document.getElementById("clientEmployeeFiltersDetails"),
+  clientEmployeeFiltersSummary: document.getElementById("clientEmployeeFiltersSummary"),
+  clientEmployeeEditorPanel: document.getElementById("clientEmployeeEditorPanel"),
+  clientEmployeeFormHeading: document.getElementById("clientEmployeeFormHeading"),
+  addClientEmployeeButton: document.getElementById("addClientEmployeeButton"),
+  closeClientEmployeeEditorButton: document.getElementById("closeClientEmployeeEditorButton"),
   saveClientEmployeeButton: document.getElementById("saveClientEmployeeButton"),
   cancelClientEmployeeEdit: document.getElementById("cancelClientEmployeeEdit"),
   clientEmployeeList: document.getElementById("clientEmployeeList"),
@@ -133,6 +140,14 @@ const elements = {
   employeeId: document.getElementById("employeeId"),
   employeeFirstName: document.getElementById("employeeFirstName"),
   employeeLastName: document.getElementById("employeeLastName"),
+  employeeSearch: document.getElementById("employeeSearch"),
+  employeeWorkspace: document.getElementById("employeeWorkspace"),
+  employeeFiltersDetails: document.getElementById("employeeFiltersDetails"),
+  employeeFiltersSummary: document.getElementById("employeeFiltersSummary"),
+  employeeEditorPanel: document.getElementById("employeeEditorPanel"),
+  employeeFormHeading: document.getElementById("employeeFormHeading"),
+  addEmployeeButton: document.getElementById("addEmployeeButton"),
+  closeEmployeeEditorButton: document.getElementById("closeEmployeeEditorButton"),
   saveEmployeeButton: document.getElementById("saveEmployeeButton"),
   cancelEmployeeEdit: document.getElementById("cancelEmployeeEdit"),
   employeeList: document.getElementById("employeeList"),
@@ -236,9 +251,15 @@ elements.clientEmployeeForm.addEventListener("submit", (event) => {
   event.preventDefault();
   runSafely(saveClientEmployee);
 });
-elements.cancelClientEmployeeEdit.addEventListener("click", resetClientEmployeeForm);
+elements.cancelClientEmployeeEdit.addEventListener("click", () => {
+  resetClientEmployeeForm();
+  closeClientEmployeeEditor();
+});
+elements.addClientEmployeeButton.addEventListener("click", addClientEmployee);
+elements.closeClientEmployeeEditorButton.addEventListener("click", () => closeClientEmployeeEditor());
 elements.clientEmployeeSearch.addEventListener("input", renderClientEmployeeList);
 elements.clientEmployeeDepartmentFilter.addEventListener("change", renderClientEmployeeList);
+elements.clientEmployeeFiltersDetails.addEventListener("toggle", () => renderClientEmployeeList());
 elements.taskFiltersDetails.addEventListener("toggle", () => runSafely(saveTaskFilterState));
 elements.taskCutoffFilter.addEventListener("change", handleTaskFilterChange);
 elements.taskStatusFilter.addEventListener("change", handleTaskFilterChange);
@@ -257,7 +278,14 @@ elements.employeeForm.addEventListener("submit", (event) => {
   event.preventDefault();
   runSafely(saveEmployee);
 });
-elements.cancelEmployeeEdit.addEventListener("click", resetEmployeeForm);
+elements.cancelEmployeeEdit.addEventListener("click", () => {
+  resetEmployeeForm();
+  closeEmployeeEditor();
+});
+elements.addEmployeeButton.addEventListener("click", addEmployee);
+elements.closeEmployeeEditorButton.addEventListener("click", () => closeEmployeeEditor());
+elements.employeeSearch.addEventListener("input", renderEmployeeList);
+elements.employeeFiltersDetails.addEventListener("toggle", renderEmployeeList);
 elements.shiftForm.addEventListener("submit", (event) => {
   event.preventDefault();
   runSafely(saveShift);
@@ -1481,7 +1509,51 @@ async function saveEmployee() {
 
   await persist(next);
   resetEmployeeForm();
+  closeEmployeeEditor(false);
   showToast(id ? "HR employee updated." : "HR employee added.");
+}
+
+function addEmployee() {
+  showPanel("employeesPanel");
+  resetEmployeeForm();
+  openEmployeeEditor();
+  elements.employeeFirstName.focus();
+}
+
+function openEmployeeEditor() {
+  elements.employeeEditorPanel.hidden = false;
+  elements.employeeWorkspace.classList.add("has-task-editor");
+}
+
+function closeEmployeeEditor(returnFocus = true) {
+  elements.employeeEditorPanel.hidden = true;
+  elements.employeeWorkspace.classList.remove("has-task-editor");
+  if (database) renderEmployeeList();
+  if (returnFocus) elements.employeeFiltersSummary.focus();
+}
+
+function editEmployee(employee) {
+  if (!database.employees.some((person) => person.id === employee.id)) return;
+  openEmployeeEditor();
+  elements.employeeId.value = employee.id;
+  elements.employeeFirstName.value = employee.firstName;
+  elements.employeeLastName.value = employee.lastName;
+  elements.employeeFormHeading.textContent = "Edit HR Employee";
+  elements.saveEmployeeButton.textContent = "Save Changes";
+  elements.cancelEmployeeEdit.hidden = false;
+  elements.employeeFirstName.focus();
+  renderEmployeeList();
+}
+
+function toggleEmployeeEditor(employee) {
+  if (
+    !elements.employeeEditorPanel.hidden
+    && elements.employeeId.value === employee.id
+  ) {
+    closeEmployeeEditor();
+    return;
+  }
+  editEmployee(employee);
 }
 
 function renameHrEmployeeReferences(tasks, previousName, nextName) {
@@ -1743,6 +1815,7 @@ async function saveClientEmployee() {
   }
   await persist(next);
   resetClientEmployeeForm();
+  closeClientEmployeeEditor(false);
   showToast(existing ? "Client employee updated." : "Client employee added.");
 }
 
@@ -1762,15 +1835,40 @@ async function deleteClientEmployee(employeeName) {
   const next = structuredClone(database);
   next.clientEmployees = next.clientEmployees.filter((item) => item.name !== employee.name);
   await persist(next);
-  if (elements.clientEmployeeOriginalName.value === employee.name) resetClientEmployeeForm();
+  if (elements.clientEmployeeOriginalName.value === employee.name) {
+    resetClientEmployeeForm();
+    closeClientEmployeeEditor(false);
+  }
   showToast("Client employee removed. Existing task details were retained.");
 }
 
 function resetClientEmployeeForm() {
   elements.clientEmployeeForm.reset();
   elements.clientEmployeeOriginalName.value = "";
+  elements.clientEmployeeName.value = "";
+  elements.clientEmployeeDepartment.value = "";
+  elements.clientEmployeeFormHeading.textContent = "Add Client Employee";
   elements.saveClientEmployeeButton.textContent = "Add Client Employee";
   elements.cancelClientEmployeeEdit.hidden = true;
+}
+
+function addClientEmployee() {
+  showPanel("clientEmployeesPanel");
+  resetClientEmployeeForm();
+  openClientEmployeeEditor();
+  elements.clientEmployeeName.focus();
+}
+
+function openClientEmployeeEditor() {
+  elements.clientEmployeeEditorPanel.hidden = false;
+  elements.clientEmployeeWorkspace.classList.add("has-task-editor");
+}
+
+function closeClientEmployeeEditor(returnFocus = true) {
+  elements.clientEmployeeEditorPanel.hidden = true;
+  elements.clientEmployeeWorkspace.classList.remove("has-task-editor");
+  if (database) renderClientEmployeeList();
+  if (returnFocus) elements.clientEmployeeFiltersSummary.focus();
 }
 
 function renameClientEmployeeTasks(tasks, previousName, nextName) {
@@ -1823,7 +1921,10 @@ async function deleteEmployee(id) {
   const next = structuredClone(database);
   next.employees = next.employees.filter((person) => person.id !== id);
   await persist(next);
-  resetEmployeeForm();
+  if (elements.employeeId.value === id) {
+    resetEmployeeForm();
+    closeEmployeeEditor(false);
+  }
   showToast("HR employee deleted.");
 }
 
@@ -2111,57 +2212,96 @@ function renderClientEmployeeList() {
   }
 
   for (const employee of employees) {
-    const row = makeElement("div", "client-employee-row");
+    const card = recordCard();
+    card.classList.add("client-employee-card");
+    const selected = (
+      !elements.clientEmployeeEditorPanel.hidden
+      && elements.clientEmployeeOriginalName.value === employee.name
+    );
+    card.classList.toggle("is-selected", selected);
     const employeeTasks = database.tasks.filter((task) => (
       task.employeeName.toLocaleLowerCase() === employee.name.toLocaleLowerCase()
     ));
-    const editButton = makeButton("", "client-employee-edit-trigger", () => editClientEmployee(employee.name));
-    editButton.setAttribute("aria-label", `Edit ${employee.name}`);
+    const editButton = makeButton("", "client-employee-card-main", () => toggleClientEmployeeEditor(employee));
+    editButton.setAttribute("aria-label", `Edit Client Employee ${employee.name}`);
     const name = makeElement("strong", "", employee.name);
     name.title = employee.name;
+    const department = makeElement("span", "client-employee-department", employee.department || "Not set");
     editButton.append(name);
-    row.append(
+    editButton.append(department);
+    card.append(
       editButton,
-      makeElement("span", "client-employee-department", employee.department || "Not set"),
-      makeButton("Delete", "danger", () => runSafely(() => deleteClientEmployee(employee.name))),
+      makeButton("Delete", "danger", (event) => {
+        event?.stopPropagation();
+        runSafely(() => deleteClientEmployee(employee.name));
+      }),
     );
     appendUsageDetails(
-      row,
+      card,
       "Tasks for this client employee",
       employeeTasks.map((task) => `${statusLabel(task.status)} — ${task.cutoffName || "No cutoff"}`),
     );
-    elements.clientEmployeeList.append(row);
+    elements.clientEmployeeList.append(card);
   }
 }
 
 function editClientEmployee(employeeName) {
   const employee = findClientEmployee(database.clientEmployees, employeeName);
   if (!employee) return;
+  openClientEmployeeEditor();
   elements.clientEmployeeOriginalName.value = employee.name;
   elements.clientEmployeeName.value = employee.name;
   elements.clientEmployeeDepartment.value = employee.department;
+  elements.clientEmployeeFormHeading.textContent = "Edit Client Employee";
   elements.saveClientEmployeeButton.textContent = "Save Changes";
   elements.cancelClientEmployeeEdit.hidden = false;
-  elements.clientEmployeeForm.scrollIntoView({ behavior: "smooth", block: "start" });
   elements.clientEmployeeName.focus();
+  renderClientEmployeeList();
+}
+
+function toggleClientEmployeeEditor(employee) {
+  if (
+    !elements.clientEmployeeEditorPanel.hidden
+    && elements.clientEmployeeOriginalName.value === employee.name
+  ) {
+    closeClientEmployeeEditor();
+    return;
+  }
+  editClientEmployee(employee.name);
 }
 
 function renderEmployeeList() {
   elements.employeeList.replaceChildren();
-  const employees = [...database.employees].sort((a, b) => fullName(a).localeCompare(fullName(b)));
-  if (!employees.length) {
+  const allEmployees = [...database.employees].sort((a, b) => fullName(a).localeCompare(fullName(b)));
+  if (!allEmployees.length) {
     elements.employeeList.append(emptyMessage("No HR employees have been added."));
+    return;
+  }
+  const searchTerm = elements.employeeSearch.value.trim().toLocaleLowerCase();
+  const employees = allEmployees.filter((employee) => (
+    !searchTerm || fullName(employee).toLocaleLowerCase().includes(searchTerm)
+  ));
+  if (!employees.length) {
+    elements.employeeList.append(emptyMessage("No HR employees match this search."));
     return;
   }
 
   for (const employee of employees) {
     const card = recordCard();
-    const heading = document.createElement("strong");
-    heading.textContent = fullName(employee);
-    card.append(heading);
+    card.classList.add("hr-employee-card");
+    card.classList.toggle(
+      "is-selected",
+      !elements.employeeEditorPanel.hidden && elements.employeeId.value === employee.id,
+    );
+    const name = makeElement("strong", "", fullName(employee));
+    name.title = fullName(employee);
+    const openEditorButton = makeButton("", "hr-employee-card-main", () => toggleEmployeeEditor(employee));
+    openEditorButton.setAttribute("aria-label", `Edit HR Employee ${fullName(employee)}`);
+    openEditorButton.append(name);
     if (employee.id === database.currentUserId) {
-      card.append(makeElement("span", "badge current-user-badge", "Current User"));
+      openEditorButton.append(makeElement("span", "badge current-user-badge", "Current User"));
     }
+    card.append(openEditorButton);
     const employeeName = fullName(employee).toLocaleLowerCase();
     appendUsageDetails(
       card,
@@ -2188,16 +2328,8 @@ function renderEmployeeList() {
         () => runSafely(() => setCurrentUser(employee.id)),
       ));
     }
-    const edit = makeButton("Edit", "secondary", () => {
-      elements.employeeId.value = employee.id;
-      elements.employeeFirstName.value = employee.firstName;
-      elements.employeeLastName.value = employee.lastName;
-      elements.saveEmployeeButton.textContent = "Save Changes";
-      elements.cancelEmployeeEdit.hidden = false;
-      elements.employeeFirstName.focus();
-    });
     const remove = makeButton("Delete", "danger", () => runSafely(() => deleteEmployee(employee.id)));
-    actions.append(edit, remove);
+    actions.append(remove);
     card.append(actions);
     elements.employeeList.append(card);
   }
@@ -3669,7 +3801,10 @@ function statusLabel(status) {
 function resetEmployeeForm() {
   elements.employeeForm.reset();
   elements.employeeId.value = "";
-  elements.saveEmployeeButton.textContent = "Add Employee";
+  elements.employeeFirstName.value = "";
+  elements.employeeLastName.value = "";
+  elements.employeeFormHeading.textContent = "Add HR Employee";
+  elements.saveEmployeeButton.textContent = "Add HR Employee";
   elements.cancelEmployeeEdit.hidden = true;
 }
 
@@ -3693,6 +3828,12 @@ function resetShiftForm() {
 
 function showPanel(panelId) {
   if (panelId !== "tasksPanel" && !elements.taskEditorPanel.hidden) closeTaskEditor(false);
+  if (panelId !== "employeesPanel" && !elements.employeeEditorPanel.hidden) {
+    closeEmployeeEditor(false);
+  }
+  if (panelId !== "clientEmployeesPanel" && !elements.clientEmployeeEditorPanel.hidden) {
+    closeClientEmployeeEditor(false);
+  }
   for (const panel of elements.panels) panel.hidden = panel.id !== panelId;
   for (const button of elements.navigationButtons) {
     button.classList.toggle("active", button.dataset.panel === panelId);

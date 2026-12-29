@@ -776,13 +776,44 @@ test("clicking a client employee opens the edit form", () => {
   vm.runInContext(`
     database = createEmptyDatabase();
     database.clientEmployees = [{ name: "Jordan Lee", department: "Engineering" }];
+    elements.clientEmployeeEditorPanel.hidden = true;
     renderClientEmployeeList();
     elements.clientEmployeeList.children[0].children[0].handlers.click();
   `, context);
 
   assert.equal(vm.runInContext("elements.clientEmployeeName.value", context), "Jordan Lee");
   assert.equal(vm.runInContext("elements.clientEmployeeDepartment.value", context), "Engineering");
+  assert.equal(vm.runInContext("elements.clientEmployeeFormHeading.textContent", context), "Edit Client Employee");
   assert.equal(vm.runInContext("elements.saveClientEmployeeButton.textContent", context), "Save Changes");
+  assert.equal(vm.runInContext("elements.clientEmployeeEditorPanel.hidden", context), false);
+  assert.ok(vm.runInContext("elements.clientEmployeeWorkspace.className.includes('has-task-editor')", context));
+
+  vm.runInContext("elements.clientEmployeeList.children[0].children[0].handlers.click()", context);
+  assert.equal(vm.runInContext("elements.clientEmployeeEditorPanel.hidden", context), true);
+  assert.ok(!vm.runInContext("elements.clientEmployeeWorkspace.className.includes('has-task-editor')", context));
+
+  vm.runInContext(`
+    elements.clientEmployeeList.children[0].children[0].handlers.click();
+    elements.closeClientEmployeeEditorButton.handlers.click();
+  `, context);
+  assert.equal(vm.runInContext("elements.clientEmployeeEditorPanel.hidden", context), true);
+});
+
+test("Add Client Employee opens a blank editor drawer", () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    elements.taskEditorPanel.hidden = true;
+    elements.clientEmployeeEditorPanel.hidden = true;
+    elements.addClientEmployeeButton.handlers.click();
+  `, context);
+
+  assert.equal(vm.runInContext("elements.clientEmployeeEditorPanel.hidden", context), false);
+  assert.equal(vm.runInContext("elements.clientEmployeeFormHeading.textContent", context), "Add Client Employee");
+  assert.equal(vm.runInContext("elements.clientEmployeeName.value", context), "");
+  assert.equal(vm.runInContext("elements.clientEmployeeOriginalName.value", context), "");
+  const css = fs.readFileSync(path.join(__dirname, "..", "popup.css"), "utf8");
+  assert.match(css, /\.client-employee-form\s*\{\s*align-items:\s*start;/);
 });
 
 test("selecting another employee autosaves the current task and keeps it in edit mode", async () => {
@@ -910,6 +941,55 @@ test("current HR user can be set from an HR employee card", async () => {
   await vm.runInContext('setCurrentUser("hr-b")', context);
   assert.equal(vm.runInContext("database.currentUserId", context), "hr-b");
   assert.equal(vm.runInContext("elements.status.textContent", context), "Jamie HR");
+});
+
+test("HR employee management searches names and opens a matching editor drawer", () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.employees = [
+      { id: "hr-a", firstName: "Alex", lastName: "HR" },
+      { id: "hr-b", firstName: "Jamie", lastName: "HR" },
+      { id: "hr-c", firstName: "Alexandra", lastName: "Nguyen" },
+    ];
+    elements.employeeEditorPanel.hidden = true;
+    elements.employeeSearch.value = "alex";
+    renderEmployeeList();
+  `, context);
+
+  assert.equal(vm.runInContext("elements.employeeList.children.length", context), 2);
+  assert.equal(
+    vm.runInContext("elements.employeeList.children[0].children[0].children[0].textContent", context),
+    "Alex HR",
+  );
+  vm.runInContext("elements.employeeList.children[0].children[0].handlers.click()", context);
+  assert.equal(vm.runInContext("elements.employeeEditorPanel.hidden", context), false);
+  assert.equal(vm.runInContext("elements.employeeFormHeading.textContent", context), "Edit HR Employee");
+  assert.equal(vm.runInContext("elements.employeeFirstName.value", context), "Alex");
+  assert.equal(vm.runInContext("elements.employeeLastName.value", context), "HR");
+  assert.ok(vm.runInContext("elements.employeeWorkspace.className.includes('has-task-editor')", context));
+
+  vm.runInContext("elements.employeeList.children[0].children[0].handlers.click()", context);
+  assert.equal(vm.runInContext("elements.employeeEditorPanel.hidden", context), true);
+  assert.ok(!vm.runInContext("elements.employeeWorkspace.className.includes('has-task-editor')", context));
+});
+
+test("Add HR Employee opens a blank editor drawer and the close button dismisses it", () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    elements.taskEditorPanel.hidden = true;
+    elements.clientEmployeeEditorPanel.hidden = true;
+    elements.employeeEditorPanel.hidden = true;
+    elements.addEmployeeButton.handlers.click();
+  `, context);
+
+  assert.equal(vm.runInContext("elements.employeeEditorPanel.hidden", context), false);
+  assert.equal(vm.runInContext("elements.employeeFormHeading.textContent", context), "Add HR Employee");
+  assert.equal(vm.runInContext("elements.employeeFirstName.value", context), "");
+  assert.equal(vm.runInContext("elements.employeeLastName.value", context), "");
+  vm.runInContext("elements.closeEmployeeEditorButton.handlers.click()", context);
+  assert.equal(vm.runInContext("elements.employeeEditorPanel.hidden", context), true);
 });
 
 test("calendar view changes save the last selected view", async () => {
@@ -1150,7 +1230,7 @@ test("task dashboard cards open Edit Task with audit details outside the card", 
   vm.runInContext("elements.closeTaskEditorButton.handlers.click()", context);
   assert.equal(vm.runInContext("elements.taskEditorPanel.hidden", context), true);
   assert.equal(vm.runInContext("elements.taskWorkspace.className.includes('has-task-editor')", context), false);
-  assert.match(css, /\.task-workspace\.has-task-editor #taskList\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
+  assert.match(css, /\.task-workspace\.has-task-editor #taskList,\s*\.task-workspace\.has-task-editor #clientEmployeeList,\s*\.task-workspace\.has-task-editor #employeeList\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
 });
 
 test("shift dialog closes from its close button or backdrop, but not from inside the dialog", () => {
@@ -1231,7 +1311,7 @@ test("management lists show task, shift, cutoff, and department usage references
     ["Tasks assigned to this HR employee (1)", "Dated shifts for this HR employee (1)"],
   );
   assert.equal(
-    vm.runInContext("elements.clientEmployeeList.children[0].children[3].children[0].textContent", context),
+    vm.runInContext("elements.clientEmployeeList.children[0].children[2].children[0].textContent", context),
     "Tasks for this client employee (1)",
   );
   assert.deepEqual(

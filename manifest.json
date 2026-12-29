@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Winford Resort and Casino Manila HR Shift Handoff",
+  "name": "HR Operations Handoff",
   "version": "1.0.0",
   "description": "Track HR tasks, payroll cutoffs, and shift handoffs.",
   "permissions": [
@@ -10,6 +10,6 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Open Winford Resort and Casino Manila HR Shift Handoff"
+    "default_title": "Open HR Operations Handoff"
   }
 }
