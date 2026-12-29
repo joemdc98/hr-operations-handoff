@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Winford Resort and Casino Manila HR Shift Handoff</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main id="appRoot">
+      <header>
+        <h1 id="clientTitle">Winford Resort and Casino Manila</h1>
+        <p id="status" role="status">Choose a local folder to get started</p>
+      </header>
+
+      <section id="folderSelection" class="folder-selection" aria-label="Database Folder">
+        <div>
+          <h2>Database Folder</h2>
+          <p id="selectedFolder">No folder selected</p>
+        </div>
+        <button id="chooseFolderButton" class="secondary" type="button">Choose Folder</button>
+      </section>
+
+      <nav id="appNavigation" class="navigation" aria-label="Main Navigation" hidden>
+        <button type="button" data-panel="tasksPanel" class="active">Task Dashboard</button>
+        <button type="button" data-panel="employeesPanel">HR Employees</button>
+        <button type="button" data-panel="clientEmployeesPanel">Client Employees</button>
+        <button type="button" data-panel="shiftsPanel">Dated Shifts</button>
+        <button type="button" data-panel="settingsPanel">Settings</button>
+      </nav>
+
+      <section id="tasksPanel" class="panel" hidden>
+        <div class="task-dashboard-heading">
+          <h2>Task Dashboard</h2>
+          <div class="task-dashboard-heading-actions">
+            <div id="taskDashboardCounts" class="task-dashboard-counts" aria-live="polite">
+              <span id="payrollTaskCount" class="task-count-label">Payroll Tasks: 0</span>
+              <span id="adHocTaskCount" class="task-count-label">Ad Hoc Tasks: 0</span>
+            </div>
+            <button id="addTaskButton" class="primary" type="button">Add Task</button>
+          </div>
+        </div>
+        <p id="userRequiredMessage" class="hint" hidden>Set a current user from the HR Employees page before recording tasks.</p>
+        <div id="taskWorkspace" class="task-workspace">
+          <details id="taskFiltersDetails" class="task-filters">
+            <summary id="taskFiltersSummary">Filters and Actions</summary>
+            <div class="task-filter-content">
+              <div class="task-filter-fields">
+                <label>
+                  Payroll Cutoff
+                  <select id="taskCutoffFilter">
+                    <option value="">All Cutoffs</option>
+                  </select>
+                </label>
+                <label>
+                  Status
+                  <select id="taskStatusFilter">
+                    <option value="">All Statuses</option>
+                    <option value="to do">To Do</option>
+                    <option value="in progress">In Progress</option>
+                    <option value="for review">For Review</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </label>
+                <label>
+                  Department
+                  <select id="taskDepartmentFilter">
+                    <option value="">All Departments</option>
+                  </select>
+                </label>
+                <label class="checkbox-label assigned-to-me-filter">
+                  <input id="assignedToMeFilter" type="checkbox">
+                  <span>Assigned to Me</span>
+                </label>
+              </div>
+              <div class="task-filter-actions">
+                <input id="taskImportFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+                <label class="checkbox-label">
+                  <input id="excludeCompletedOnExport" type="checkbox">
+                  <span>Exclude Completed Tasks from Export</span>
+                </label>
+                <button id="importTasksButton" class="secondary" type="button">Import Excel</button>
+                <button id="exportTasksButton" class="secondary" type="button">Export Excel</button>
+              </div>
+            </div>
+          </details>
+          <section class="task-reports" aria-label="Task Dashboard">
+            <div id="taskList" class="record-list" aria-live="polite"></div>
+          </section>
+          <aside id="taskEditorPanel" class="task-editor-panel" aria-label="Task Details" hidden>
+            <div class="task-editor-content">
+              <form id="taskForm" class="task-form">
+                <input id="taskId" type="hidden">
+                <div class="task-form-heading">
+                  <h3 id="taskFormHeading">Add Task</h3>
+                  <div class="task-form-heading-actions">
+                    <label class="checkbox-label task-adhoc-toggle">
+                      <input id="isAdHocTask" type="checkbox">
+                      <span>Ad Hoc Task</span>
+                    </label>
+                    <button id="closeTaskEditorButton" class="icon-button" type="button" aria-label="Close Task Details" title="Close Task Details">&times;</button>
+                  </div>
+                </div>
+                <div class="task-employee-field">
+                  <div class="task-employee-label-row">
+                    <label id="taskEmployeeLabel" for="taskEmployeeName">Client Employee</label>
+                    <span class="employee-help-trigger">
+                      <button
+                        id="clientEmployeeHelpButton"
+                        class="info-button"
+                        type="button"
+                        aria-label="Client Employee Help"
+                        aria-expanded="false"
+                        aria-controls="clientEmployeeHelp"
+                        aria-describedby="clientEmployeeHelp"
+                      >i</button>
+                      <span id="clientEmployeeHelp" class="employee-help-tooltip" role="tooltip">
+                        Choose a saved client employee. Add, edit, and delete names under Client employees.
+                      </span>
+                    </span>
+                  </div>
+                  <div class="task-employee-input-row">
+                    <input
+                      id="taskEmployeeName"
+                      name="employeeName"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded="false"
+                      aria-controls="clientEmployeeSuggestions"
+                      required
+                      maxlength="120"
+                    >
+                    <button id="clearTaskEmployeeButton" class="secondary" type="button" aria-label="Clear Selected Client Employee" hidden>Clear</button>
+                  </div>
+                  <div id="clientEmployeeSuggestions" class="employee-suggestions" role="listbox" hidden></div>
+                </div>
+                <label>
+                  <span id="taskDepartmentLabel">Department</span>
+                  <select id="taskDepartment" name="department" required disabled>
+                    <option value="">Choose a Department</option>
+                  </select>
+                </label>
+                <label>
+                  Status
+                  <select id="taskStatus" name="status" required>
+                    <option value="to do">To Do</option>
+                    <option value="in progress">In Progress</option>
+                    <option value="for review">For Review</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </label>
+                <label>
+                  <span id="taskCutoffLabel">Payroll Cutoff</span>
+                  <select id="taskCutoff" name="cutoff" required>
+                    <option value="">Choose a Cutoff</option>
+                  </select>
+                </label>
+                <p id="taskCutoffHint" class="hint">Defaults to the current period. Completed At is recorded when you save the completed task.</p>
+                <label class="task-notes-field">
+                  Remarks / Notes
+                  <textarea id="taskNotes" name="notes" rows="3" maxlength="3000"></textarea>
+                </label>
+                <label>
+                  <span id="taskAssigneeLabel">Assigned To</span>
+                  <select id="taskAssignee" name="assignee" required>
+                    <option value="">Choose an HR Employee</option>
+                  </select>
+                </label>
+                <p id="handoffHint" class="hint">Tasks are assigned to you by default. You can choose another HR employee.</p>
+
+                <fieldset id="overtimeFields" hidden>
+                  <legend>Overtime Details</legend>
+                  <p class="hint">For a new completed task, the last saved OT hours, rate, unit, and multiplier are prefilled.</p>
+                  <label>
+                    OT Hours
+                    <input id="overtimeHours" type="number" min="0.01" step="0.01">
+                    <span class="hint">Enter the number of eligible overtime hours.</span>
+                  </label>
+                  <label>
+                    Rate Unit
+                    <select id="overtimeRateUnit">
+                      <option value="hourly">Hourly</option>
+                      <option value="daily">Daily</option>
+                      <option value="monthly">Monthly</option>
+                    </select>
+                    <span class="hint">Choose the period used for the employee's base rate.</span>
+                  </label>
+                  <label>
+                    OT Rate Amount
+                    <input id="overtimeRate" type="number" min="0" step="0.01">
+                    <span id="overtimeRateGuide" class="hint"></span>
+                  </label>
+                  <label>
+                    OT Multiplier
+                    <input id="overtimeMultiplier" type="number" min="0.01" step="0.01">
+                    <span class="hint">Premium multiplier (for example, 1.25 means 125% of the rate).</span>
+                  </label>
+                  <label>
+                    Calculated OT Amount
+                    <input id="overtimeAmount" type="number" disabled>
+                    <span class="hint">Calculated from hours × hourly-equivalent rate × multiplier; not editable.</span>
+                  </label>
+                  <label class="checkbox-label">
+                    <input id="overtimeCredited" type="checkbox">
+                    <span>Credited to Payroll</span>
+                  </label>
+                  <p class="hint">Select this once the OT amount is included in payroll.</p>
+                  <label>
+                    Payroll Credit Cutoff
+                    <select id="payrollCreditCutoff">
+                      <option value="">Choose a Cutoff</option>
+                    </select>
+                    <span class="hint">Select the cutoff where this OT was credited.</span>
+                  </label>
+                </fieldset>
+
+                <div class="button-row">
+                  <button id="saveTaskButton" class="primary" type="submit">Save Task</button>
+                  <button id="cancelTaskEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+                </div>
+              </form>
+              <details id="taskAuditDetails" class="task-audit-details" hidden>
+                <summary>Last updated and status history</summary>
+                <div id="taskAuditContent" class="task-audit-content"></div>
+              </details>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="clientEmployeesPanel" class="panel" hidden>
+        <h2>Client Employees</h2>
+        <p class="hint">Only saved client employees can be assigned to tasks.</p>
+        <div class="management-columns">
+          <form id="clientEmployeeForm">
+            <input id="clientEmployeeOriginalName" type="hidden">
+            <label>
+              Employee Name
+              <input id="clientEmployeeName" required maxlength="120">
+            </label>
+            <label>
+              Department
+              <select id="clientEmployeeDepartment" required>
+                <option value="">Choose a Department</option>
+              </select>
+              <span class="hint">Required. Saved as this employee's default department.</span>
+            </label>
+            <div class="button-row">
+              <button id="saveClientEmployeeButton" class="primary" type="submit">Add Client Employee</button>
+              <button id="cancelClientEmployeeEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+            </div>
+          </form>
+          <div class="client-employee-list">
+            <div class="client-employee-list-toolbar">
+              <label>
+                Search Client Employees
+                <input id="clientEmployeeSearch" type="search" placeholder="Search by name">
+              </label>
+              <label>
+                Filter by Department
+                <select id="clientEmployeeDepartmentFilter">
+                  <option value="">All Departments</option>
+                </select>
+              </label>
+            </div>
+            <div class="client-employee-table-header" aria-hidden="true">
+              <span>Employee Name</span>
+              <span>Department</span>
+              <span>Actions</span>
+            </div>
+            <div id="clientEmployeeList" class="client-employee-rows" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="employeesPanel" class="panel" hidden>
+        <h2>HR Employees</h2>
+        <p class="hint">Add HR employees with first and last names, then select Set as Current User on that employee's card.</p>
+        <div class="employee-management">
+          <form id="employeeForm">
+            <input id="employeeId" type="hidden">
+            <label>
+              First Name
+              <input id="employeeFirstName" required maxlength="80">
+            </label>
+            <label>
+              Last Name
+              <input id="employeeLastName" required maxlength="80">
+            </label>
+            <div class="button-row">
+              <button id="saveEmployeeButton" class="primary" type="submit">Add Employee</button>
+              <button id="cancelEmployeeEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+            </div>
+          </form>
+          <div id="employeeList" class="record-list employee-card-grid" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="shiftsPanel" class="panel" hidden>
+        <div class="section-heading shift-calendar-heading">
+          <div>
+            <h2>Dated Shifts</h2>
+            <p class="hint">Drag cards to another date in Month view, or to a date and shift lane in Week view.</p>
+          </div>
+          <div class="calendar-actions">
+            <button id="addShiftButton" class="primary" type="button">Add Shift</button>
+            <button id="calendarFullscreenButton" class="secondary" type="button">Maximize Calendar</button>
+          </div>
+        </div>
+        <div class="calendar-toolbar">
+          <div class="calendar-period-controls">
+            <button id="calendarPreviousButton" class="secondary" type="button" aria-label="Previous Period">&larr;</button>
+            <button id="calendarTodayButton" class="secondary" type="button">Today</button>
+            <button id="calendarNextButton" class="secondary" type="button" aria-label="Next Period">&rarr;</button>
+            <h3 id="calendarPeriodLabel" aria-live="polite"></h3>
+          </div>
+          <div class="filter-buttons" role="group" aria-label="Calendar View">
+            <button id="calendarWeekButton" class="active" type="button" data-calendar-view="week">Week</button>
+            <button id="calendarMonthButton" type="button" data-calendar-view="month">Month</button>
+          </div>
+        </div>
+        <div class="calendar-grid-scroll">
+          <div id="shiftCalendarGrid" class="shift-calendar-grid" aria-label="Dated Shifts Calendar"></div>
+        </div>
+        <dialog id="shiftDialog" aria-labelledby="shiftDialogTitle">
+          <form id="shiftForm">
+            <input id="shiftId" type="hidden">
+            <div class="dialog-heading">
+              <h2 id="shiftDialogTitle">Add Dated Shift</h2>
+              <button id="closeShiftDialogButton" class="icon-button" type="button" aria-label="Close Shift Dialog" title="Close Shift Dialog">&times;</button>
+            </div>
+            <p class="hint">Choose an HR employee, shift time, and date. Enter overtime as a duration in hours.</p>
+            <label>
+              HR Employee
+              <select id="shiftEmployee" required>
+                <option value="">Choose an Employee</option>
+              </select>
+            </label>
+            <label>
+              Shift Date
+              <input id="shiftDate" type="date" required>
+            </label>
+            <label>
+              Allowed Shift
+              <select id="shiftTemplate" required>
+                <option value="">Choose a Shift Time</option>
+              </select>
+            </label>
+            <label>
+              OT Hours (Optional)
+              <input id="shiftOvertimeHours" type="number" min="0.01" step="any">
+              <span class="hint">Enter overtime duration in hours; for example, 1.5 for one and a half hours.</span>
+            </label>
+            <div class="button-row">
+              <button id="saveShiftButton" class="primary" type="submit">Add Shift</button>
+              <button id="cancelShiftEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+            </div>
+          </form>
+        </dialog>
+      </section>
+
+      <section id="settingsPanel" class="panel" hidden>
+        <h2>Settings</h2>
+        <div id="databaseFolderSettings"></div>
+        <section id="setupGuide" class="setup-guide" hidden>
+          <h3>First-Time Setup</h3>
+          <p class="hint">Selecting an empty folder creates <code>hr-shift-handoff.json</code> and loads the default shift times.</p>
+          <ol>
+            <li id="setupUserStep">Add an HR employee, then select Set as Current User on that employee's card under HR Employees.</li>
+            <li id="setupEmployeeStep">Add at least one other HR representative under HR employees.</li>
+            <li id="setupCutoffStep">Confirm the default cutoff occurrence days below.</li>
+            <li id="setupShiftStep">Tasks are assigned to the current user by default; dated shifts are optional for task assignment.</li>
+            <li>Open Task Dashboard to record and assign tasks.</li>
+          </ol>
+        </section>
+        <form id="clientForm">
+          <label>
+            Client Name
+            <input id="clientName" required maxlength="120">
+          </label>
+          <button class="primary" type="submit">Save Client Name</button>
+        </form>
+        <div class="settings-section">
+          <h3>Allowed Shift Times</h3>
+          <p class="hint">Manage which shift times are available when scheduling dated shifts.</p>
+          <form id="shiftTemplateForm">
+            <input id="shiftTemplateId" type="hidden">
+            <label>
+              Start Time
+              <input id="templateStartTime" type="time" required>
+            </label>
+            <label>
+              End Time
+              <input id="templateEndTime" type="time" required>
+            </label>
+            <div class="button-row">
+              <button id="saveShiftTemplateButton" class="primary" type="submit">Add Allowed Shift</button>
+              <button id="cancelShiftTemplateEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+            </div>
+          </form>
+          <div id="shiftTemplateList" class="record-list" aria-live="polite"></div>
+        </div>
+        <div class="settings-section">
+          <h3>Departments</h3>
+          <p class="hint">Default departments are Engineering and Housekeeping. You can configure the list here.</p>
+          <form id="departmentForm">
+            <input id="departmentId" type="hidden">
+            <label>
+              Department Name
+              <input id="departmentName" required maxlength="80">
+            </label>
+            <div class="button-row">
+              <button id="saveDepartmentButton" class="primary" type="submit">Add Department</button>
+              <button id="cancelDepartmentEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+            </div>
+          </form>
+          <div id="departmentList" class="record-list" aria-live="polite"></div>
+        </div>
+        <div id="cutoffSettingsSection" class="settings-section">
+          <h3>Payroll Cutoffs</h3>
+          <p class="hint">Cutoff ranges are generated from recurring occurrence days. For 15 and 30, periods run from the 1st–15th and 16th–month-end. The current period is selected automatically.</p>
+          <form id="cutoffScheduleForm">
+            <label>
+              Occurrence Days (Comma-Separated)
+              <input id="cutoffOccurrenceDays" type="text" inputmode="numeric" value="15,30" placeholder="15,30" required>
+            </label>
+            <p class="hint">Use day numbers from 1 to 31. A final 30 means month-end (including the 31st); dates beyond a shorter month's length move to that month's last day. Changing cutoff days preserves existing task and OT cutoff assignments; referenced old periods remain available as historical data.</p>
+            <button id="saveCutoffScheduleButton" class="primary" type="submit">Save and Regenerate Cutoffs</button>
+          </form>
+          <div id="cutoffList" class="record-list" aria-live="polite"></div>
+        </div>
+        <div class="settings-section">
+          <h3>Overtime Rate Conversion</h3>
+          <p class="hint">Daily rates are divided by hours per workday; monthly rates are divided by workdays per month and hours per workday. These values affect new calculations only; saved task amounts are retained.</p>
+          <form id="overtimeSettingsForm">
+            <label>
+              Hours per Workday
+              <input id="overtimeHoursPerWorkday" type="number" min="0.01" max="24" step="0.01" required>
+              <span class="hint">Default: 8 hours.</span>
+            </label>
+            <label>
+              Workdays per Month
+              <input id="overtimeWorkdaysPerMonth" type="number" min="0.01" max="31" step="0.01" required>
+              <span class="hint">Default: 26 workdays.</span>
+            </label>
+            <button class="primary" type="submit">Save OT Conversion</button>
+          </form>
+        </div>
+        <p class="hint">The selected folder contains <code>hr-shift-handoff.json</code>, including HR/client employee, shift, payroll, and task records.</p>
+      </section>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+
+    <script src="vendor/exceljs.min.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
