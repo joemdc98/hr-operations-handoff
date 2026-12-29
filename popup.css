@@ -40,6 +40,25 @@ header h1 {
   color: #174ea6;
 }
 
+.header-client-row,
+.header-cutoff-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.header-client-row {
+  justify-content: space-between;
+}
+
+.header-cutoff-controls > label:first-child {
+  min-width: 220px;
+}
+
+.header-cutoff-complete {
+  white-space: nowrap;
+}
+
 h1,
 h2,
 h3,
@@ -97,6 +116,10 @@ h3 {
   margin: 0 0 3px;
 }
 
+.folder-selection h3 {
+  margin: 0 0 3px;
+}
+
 #selectedFolder {
   overflow-wrap: anywhere;
 }
@@ -141,6 +164,304 @@ h3 {
 
 .task-workspace.has-task-editor {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tracker-cutoff-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+}
+
+.tracker-cutoff-form > button {
+  white-space: nowrap;
+}
+
+.tracker-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  align-items: center;
+  margin: 20px 0;
+}
+
+.tracker-filters > p {
+  margin: 0;
+  align-self: end;
+}
+
+.tracker-employee-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  align-items: start;
+}
+
+.tracker-employee-card {
+  align-content: start;
+  min-width: 0;
+  background: #fff;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.tracker-employee-card:nth-child(even):not(.is-completed) {
+  background: #f7faff;
+}
+
+.tracker-employee-card:not(.is-completed):hover {
+  border-color: #a8c7fa;
+  background: #edf4fc;
+  box-shadow: 0 3px 10px rgb(60 90 130 / 10%);
+}
+
+.tracker-employee-card.is-completed {
+  border-color: #81c995;
+  background: #e6f4ea;
+}
+
+.tracker-employee-card.is-completed:hover {
+  background: #e6f4ea;
+}
+
+.tracker-employee-name {
+  flex: 1 1 120px;
+}
+
+.tracker-employee-card .client-employee-position,
+.tracker-employee-card .client-employee-department {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cutoff-read-only-badge {
+  color: #7a4f01;
+  background: #fff4ce;
+  font-weight: 700;
+}
+
+.tracker-employee-card :disabled,
+.hr-log-form :disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.client-employee-position {
+  color: #505050;
+  font-size: 12px;
+}
+
+.hr-log-calendar {
+  margin: 12px 0 16px;
+}
+
+.hr-calendar-day {
+  min-height: 160px;
+}
+
+.hr-calendar-day > .calendar-day-heading {
+  margin-bottom: 4px;
+}
+
+.hr-calendar-day > button {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.hr-calendar-day .record-actions {
+  flex-wrap: wrap;
+}
+
+.hr-calendar-day .record-actions button {
+  padding: 5px 7px;
+  font-size: 11px;
+}
+
+.tracker-sick-details {
+  min-width: 0;
+  padding-top: 6px;
+  border-top: 1px solid #e5e5e5;
+}
+
+.tracker-sick-details > summary {
+  color: #174ea6;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tracker-sick-fields {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tracker-sick-field {
+  display: grid;
+  grid-template-columns: minmax(80px, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.tracker-sick-date-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.tracker-sick-date,
+.tracker-note {
+  width: 100%;
+}
+
+.tracker-delete-sick-date {
+  flex: 0 0 30px;
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  color: #a4262c;
+  background: #fdf3f4;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.tracker-delete-sick-date:hover {
+  background: #f8d7da;
+}
+
+.tracker-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 0;
+}
+
+.tracker-check,
+.tracker-attention {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.tracker-check input,
+.tracker-attention input,
+.tracker-completed input {
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+}
+
+.tracker-completed {
+  color: #424242;
+  font-weight: 600;
+}
+
+.tracker-completed input {
+  accent-color: #188038;
+}
+
+.tracker-note {
+  min-height: 2.8em;
+  height: 2.8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tracker-note:focus {
+  height: 4.5em;
+  overflow: auto;
+  white-space: normal;
+}
+
+.tracker-btw-check {
+  color: #174ea6;
+  font-weight: 700;
+}
+
+.tracker-btw-check input {
+  accent-color: #1a73e8;
+}
+
+.tracker-attention {
+  color: #a4262c;
+}
+
+.tracker-updated {
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manager-follow-up-badge {
+  color: #a4262c;
+  background: #fde7e9;
+}
+
+.manager-follow-up-card {
+  border-color: #e6a3a8;
+  background: #fffafb;
+}
+
+.handoff-summary-section textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.hr-log-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+}
+
+.ot-earnings-details > summary {
+  color: #174ea6;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.ot-earnings-details > summary h4 {
+  display: inline;
+  margin: 0;
+  color: #202124;
+}
+
+.ot-earnings-form {
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid #d7e3f0;
+  border-radius: 12px;
+  background: #f7faff;
+}
+
+.ot-earnings-form label {
+  min-width: 0;
+}
+
+.ot-earnings-form .button-row {
+  padding-top: 4px;
+}
+
+.ot-report-dialog {
+  display: grid;
+  gap: 16px;
+}
+
+#otReportPreviewDialog {
+  width: min(760px, calc(100vw - 32px));
+}
+
+#otReportPreview {
+  min-height: 320px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.hr-log-wide {
+  grid-column: 1 / -1;
 }
 
 .task-dashboard-heading,
@@ -247,9 +568,6 @@ h3 {
 }
 
 #settingsPanel > h2,
-#databaseFolderSettings,
-#setupGuide,
-#cutoffSettingsSection,
 #settingsPanel > .hint {
   grid-column: 1 / -1;
 }
@@ -784,6 +1102,62 @@ label > .hint {
   font-size: 11px;
 }
 
+.calendar-hr-requests {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid #d7e3f0;
+  border-radius: 8px;
+  background: #f7faff;
+}
+
+.calendar-hr-requests-heading {
+  color: #174ea6;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.calendar-hr-request-card {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #a8c7fa;
+  border-radius: 6px;
+  color: #174ea6;
+  background: #fff;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.calendar-hr-request-card strong {
+  font-size: 11px;
+}
+
+.calendar-hr-request-card.is-approved {
+  border-color: #9ac7a5;
+  color: #256334;
+  background: #f5fbf6;
+}
+
+.calendar-hr-request-card.is-rejected {
+  border-color: #e6a3a8;
+  color: #a4262c;
+  background: #fffafb;
+}
+
+.calendar-hr-request-status,
+.calendar-hr-request-follow-up,
+.calendar-hr-request-note {
+  color: #505050;
+}
+
+.calendar-hr-request-follow-up {
+  color: #a4262c;
+  font-weight: 600;
+}
+
 .calendar-shift-overtime {
   color: #174ea6;
 }
@@ -819,7 +1193,7 @@ label > .hint {
   background: #fff;
 }
 
-#appRoot:fullscreen > :not(#shiftsPanel):not(#toast) {
+#appRoot:fullscreen > :not(#shiftsPanel):not(#toast):not(#followUpToast) {
   display: none !important;
 }
 
@@ -853,26 +1227,6 @@ form + form,
   gap: 12px;
   padding-top: 20px;
   border-top: 1px solid #e5e5e5;
-}
-
-.setup-guide {
-  display: grid;
-  gap: 12px;
-  margin-bottom: 22px;
-  padding: 16px;
-  border: 1px solid #a8c7fa;
-  border-radius: 12px;
-  background: #f5f8ff;
-}
-
-.setup-guide ol {
-  display: grid;
-  gap: 9px;
-  margin: 0;
-  padding-left: 20px;
-  color: #424242;
-  font-size: 14px;
-  line-height: 1.4;
 }
 
 label {
@@ -945,6 +1299,28 @@ dialog form {
 
 dialog h2 {
   margin: 0;
+}
+
+.cutoff-completion-dialog {
+  display: grid;
+  gap: 16px;
+}
+
+.cutoff-completion-summary {
+  display: grid;
+  gap: 10px;
+  color: #424242;
+  line-height: 1.45;
+}
+
+.cutoff-completion-follow-ups {
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  margin: -4px 0 0;
+  padding-left: 22px;
+  overflow: auto;
+  font-size: 14px;
 }
 
 legend {
@@ -1302,6 +1678,26 @@ code {
   background: #a4262c;
 }
 
+.follow-up-toast {
+  bottom: 60px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #174ea6;
+  pointer-events: auto;
+}
+
+.follow-up-toast button {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border: 0;
+  color: #fff;
+  background: transparent;
+  font-size: 20px;
+}
+
 @media (max-width: 900px) {
   main {
     padding: 20px 16px 32px;
@@ -1324,9 +1720,24 @@ code {
     align-items: flex-start;
   }
 
+  .header-client-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .header-cutoff-controls {
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+
   .management-columns,
   #settingsPanel {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tracker-cutoff-form,
+  .hr-log-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .shift-calendar-heading,
@@ -1345,6 +1756,20 @@ code {
 }
 
 @media (max-width: 560px) {
+  .header-cutoff-controls {
+    align-items: stretch;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .header-cutoff-controls > label:first-child {
+    min-width: 0;
+  }
+
+  .header-cutoff-complete {
+    min-height: 42px;
+  }
+
   .task-dashboard-heading {
     align-items: stretch;
     flex-direction: column;
@@ -1359,6 +1784,13 @@ code {
   }
 
   .task-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tracker-cutoff-form,
+  .tracker-filters,
+  .hr-log-form,
+  .tracker-sick-field {
     grid-template-columns: minmax(0, 1fr);
   }
 
