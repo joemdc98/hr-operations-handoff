@@ -109,6 +109,6 @@ Developed by **Joem De La Cruz** with assistance from **GitHub Copilot**.
 
 ## Future Enhancements
 
-- **Service Change Distribution:** Track and distribute service changes to the appropriate HR representatives.
+- **Service Charge Distribution:** Track and distribute service charges to the client employees.
 - **Shift Handoff Report:** Show the incoming HR representative completed and pending items for their shift.
 - **Cutoff Summary Reports:** Summarize HR activity and client-employee tasks by payroll cutoff, with expandable task details and the HR representative who worked on each item.
