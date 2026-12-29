@@ -638,6 +638,7 @@ async function chooseFolder() {
 
 async function loadDatabaseFromFolder() {
   database = undefined;
+  selectedTrackerCutoffId = "";
   cutoffViewInitialized = false;
   elements.navigation.hidden = true;
   const permission = await directoryHandle.queryPermission({ mode: "readwrite" });
@@ -658,7 +659,7 @@ async function loadDatabaseFromFolder() {
     fileHandle = await directoryHandle.getFileHandle(DATA_FILE_NAME, { create: true });
     database = createEmptyDatabase();
     refreshCutoffSchedule(database);
-    ensureCutoffTrackingCycles(database);
+    removeEmptyGeneratedTrackerCycles(database);
     await writeDatabaseFile(database, fileHandle);
     createdDatabase = true;
   } else {
@@ -671,7 +672,7 @@ async function loadDatabaseFromFolder() {
     const savedBeforeRefresh = JSON.stringify(savedDatabase);
     database = validateDatabase(savedDatabase);
     refreshCutoffSchedule(database);
-    ensureCutoffTrackingCycles(database);
+    removeEmptyGeneratedTrackerCycles(database);
     validateDatabase(database);
     cutoffScheduleUpdated = savedBeforeRefresh !== JSON.stringify(database);
     if (needsMigration || cutoffScheduleUpdated) {
@@ -864,29 +865,29 @@ function createEmployeeCutoffRecord(employee, cutoffId) {
   };
 }
 
-function ensureCutoffTrackingCycles(target) {
+function removeEmptyGeneratedTrackerCycles(target) {
   if (!Array.isArray(target.cutoffCycles)) target.cutoffCycles = [];
   if (!Array.isArray(target.employeeCutoffRecords)) target.employeeCutoffRecords = [];
-  const knownRanges = new Set(target.cutoffCycles.map((cycle) => (
-    `${cycle.startDate}\u0000${cycle.endDate}`
-  )));
-  const sourceCutoffs = [...target.payrollCutoffs, ...target.cutoffHistory];
-  for (const cutoff of sourceCutoffs) {
-    const rangeKey = `${cutoff.startDate}\u0000${cutoff.endDate}`;
-    if (knownRanges.has(rangeKey)) continue;
-    const cycle = {
-      id: `tracker-${cutoff.startDate}-${cutoff.endDate}`,
-      name: formatTrackerCutoffName(cutoff.startDate, cutoff.endDate),
-      startDate: cutoff.startDate,
-      endDate: cutoff.endDate,
-      completedAt: null,
-    };
-    target.cutoffCycles.push(cycle);
-    target.employeeCutoffRecords.push(...target.clientEmployees.map((employee) => (
-      createEmployeeCutoffRecord(employee, cycle.id)
-    )));
-    knownRanges.add(rangeKey);
+  const generatedCycleIds = new Set();
+  for (const cycle of target.cutoffCycles) {
+    if (cycle.id !== `tracker-${cycle.startDate}-${cycle.endDate}` || cycle.completedAt) continue;
+    const records = target.employeeCutoffRecords.filter((record) => record.cutoffId === cycle.id);
+    const hasProgress = records.some((record) => (
+      record.completed
+      || record.needsAttention
+      || Boolean(record.handoffNote.trim())
+      || record.sickDates.length > 0
+      || Boolean(record.processedBy)
+      || Object.values(record.checks).some(Boolean)
+    ));
+    const hasOvertime = target.hrOtEntries?.some((entry) => entry.cutoffId === cycle.id);
+    if (!hasProgress && !hasOvertime) generatedCycleIds.add(cycle.id);
   }
+  if (!generatedCycleIds.size) return;
+  target.cutoffCycles = target.cutoffCycles.filter((cycle) => !generatedCycleIds.has(cycle.id));
+  target.employeeCutoffRecords = target.employeeCutoffRecords.filter(
+    (record) => !generatedCycleIds.has(record.cutoffId),
+  );
 }
 
 function generateCutoffPeriods(occurrenceDays, firstDate, lastDate) {
@@ -3187,10 +3188,7 @@ function renderCutoffTracker() {
   );
   elements.trackerCutoffSelect.disabled = cycles.length === 0;
   if (!cycles.some((cycle) => cycle.id === selectedTrackerCutoffId)) {
-    const today = toLocalDateInput(new Date());
-    selectedTrackerCutoffId = cycles.find((cycle) => (
-      cycle.startDate <= today && today <= cycle.endDate
-    ))?.id || cycles[0]?.id || "";
+    selectedTrackerCutoffId = "";
   }
   elements.trackerCutoffSelect.value = selectedTrackerCutoffId;
   if (!elements.trackerCutoffStart.value) resetTrackerCutoffDates();
@@ -3207,7 +3205,11 @@ function renderCutoffTracker() {
   elements.importCutoffBackupButton.disabled = !cycle;
   if (!cycle) {
     elements.trackerCompletionCount.textContent = "Completed employees: 0 of 0";
-    elements.trackerEmployeeList.append(emptyMessage("No cutoff cycle is available yet."));
+    elements.trackerEmployeeList.append(emptyMessage(
+      cycles.length
+        ? "Choose a cutoff cycle to view employee entries."
+        : "No cutoff cycle is available yet.",
+    ));
     return;
   }
 
@@ -6475,7 +6477,9 @@ function makeButton(text, className, action) {
 }
 
 function runSafely(action) {
-  action().catch((error) => showToast(error.message || String(error), true));
+  Promise.resolve()
+    .then(action)
+    .catch((error) => showToast(error.message || String(error), true));
 }
 
 function showToast(message, isError = false) {
