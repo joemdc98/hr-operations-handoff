@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>HR Operations Handoff</title>
+    <title>CutoffPulse</title>
     <link rel="stylesheet" href="popup.css">
   </head>
   <body>
     <main id="appRoot">
-      <header>
+      <header id="globalHeader" class="global-header">
         <div class="header-client-row">
-          <h1 id="clientTitle">HR Operations Handoff</h1>
+          <h1 id="clientTitle">CutoffPulse</h1>
           <div class="header-cutoff-controls">
             <label>
               Active Cutoff
@@ -30,9 +30,9 @@
       <nav id="appNavigation" class="navigation" aria-label="Main Navigation" hidden>
         <button type="button" data-panel="cutoffTrackerPanel" class="active">Cutoff Tracker</button>
         <button type="button" data-panel="myHrLogPanel">My OT &amp; Schedule</button>
-        <button type="button" data-panel="resignedEmployeesPanel">Resigned Employee Clearance</button>
+        <button type="button" data-panel="resignedEmployeesPanel">Separation Records</button>
         <button type="button" data-panel="handoffReportsPanel">Handoff &amp; Reports</button>
-        <button type="button" data-panel="clientEmployeesPanel">Roster &amp; Cutoffs</button>
+        <button type="button" data-panel="clientEmployeesPanel">Employees &amp; Cutoffs</button>
         <button type="button" data-panel="settingsPanel">Settings</button>
       </nav>
 
@@ -239,13 +239,12 @@
         <div class="task-dashboard-heading">
           <h2>Cutoff Tracker</h2>
           <div class="task-dashboard-heading-actions">
-            <button id="completeVisibleTrackerEmployeesButton" class="secondary" type="button" title="Completes employees currently visible after filters and search. Sick employees without BTW checked are skipped.">Mark All Visible as Completed</button>
+            <button id="completeVisibleTrackerEmployeesButton" class="secondary" type="button" title="Completes employees currently visible after filters and search. Sick employees without RTW checked are skipped.">Mark All Visible as Completed</button>
             <button id="resetTrackerCutoffButton" class="secondary" type="button">Reset Selected Cutoff</button>
-            <button id="deleteTrackerCutoffButton" class="danger" type="button">Delete Selected Cutoff</button>
             <span id="cutoffReadOnlyBadge" class="badge cutoff-read-only-badge" hidden>Completed / Read-Only</span>
           </div>
         </div>
-        <p class="hint">Check each item when it has been processed in the external payroll or HR tool. Back to Work is required only when a sick date is entered.</p>
+        <p class="hint">Log sick, vacation leave, emergency leave, absent, and OT attendance. One RTW checkbox/date applies to all sick entries; notification and leave-form details are recorded on each cutoff card.</p>
         <div class="task-filter-fields tracker-filters">
           <label>
             Show Employees
@@ -253,7 +252,7 @@
               <option value="">All</option>
               <option value="incomplete">Incomplete</option>
               <option value="attention">Needs Attention / Blocked</option>
-              <option value="sick">Has Sick/BTW</option>
+              <option value="sick">Has Sick / RTW</option>
             </select>
           </label>
           <label>
@@ -266,8 +265,45 @@
               <option value="">All Departments</option>
             </select>
           </label>
-          <p id="trackerCompletionCount" class="task-count-label" aria-live="polite">Completed employees: 0 of 0</p>
+          <label>
+            Sort Employees
+            <select id="trackerEmployeeSort">
+              <option value="name-asc" selected>Employee Name (A–Z)</option>
+              <option value="name-desc">Employee Name (Z–A)</option>
+              <option value="department">Department (A–Z)</option>
+              <option value="department-desc">Department (Z–A)</option>
+              <option value="updated">Recently Updated</option>
+            </select>
+          </label>
+          <div class="tracker-filter-footer">
+            <p id="trackerCompletionCount" class="task-count-label" aria-live="polite">Completed employees: 0 of 0</p>
+            <button id="clearTrackerFiltersButton" class="secondary" type="button">Clear Filters</button>
+          </div>
         </div>
+        <details id="trackerExportDetails" class="tracker-export-details">
+          <summary>Export Absence Data</summary>
+          <div class="tracker-export-content">
+            <p class="hint">Export the active cutoff or all absence records within a date range. Current employee filters also apply.</p>
+            <label>
+              Export Range
+              <select id="trackerExportMode">
+                <option value="cutoff" selected>Active Cutoff</option>
+                <option value="date-range">Date Range</option>
+              </select>
+            </label>
+            <div id="trackerExportDateRange" class="tracker-export-date-range" hidden>
+              <label>
+                Absence Date From
+                <input id="trackerExportStart" type="date">
+              </label>
+              <label>
+                To
+                <input id="trackerExportEnd" type="date">
+              </label>
+            </div>
+            <button id="exportFilteredTrackerDataButton" class="primary" type="button">Export Absence Data</button>
+          </div>
+        </details>
         <div id="trackerEmployeeList" class="record-list tracker-employee-list" aria-live="polite"></div>
       </section>
       <dialog id="cutoffCompletionDialog" aria-labelledby="cutoffCompletionTitle">
@@ -289,57 +325,68 @@
             <button id="copyHandoffButton" class="secondary" type="button">Copy to Clipboard</button>
           </div>
         </div>
-        <p class="hint">The preview includes the selected cutoff's employee checklist and overdue manager follow-ups, plus resigned-employee clearance and final-pay records.</p>
-        <section class="settings-section handoff-summary-section">
-          <h3>Shift Handoff Preview</h3>
-          <textarea id="handoffSummaryOutput" rows="16" readonly aria-label="Generated shift handoff summary" placeholder="Select or create a cutoff to preview the handoff."></textarea>
+        <p class="hint">The handoff is based on client employees in the selected cutoff, including attendance notifications, DTR status, and separation-clearance metrics.</p>
+        <section class="settings-section handoff-dashboard" aria-labelledby="handoffDashboardTitle">
+          <div class="section-heading">
+            <h3 id="handoffDashboardTitle">Selected Cutoff Snapshot</h3>
+            <span id="handoffDashboardPeriod" class="hint">Choose a cutoff in Cutoff Tracker.</span>
+          </div>
+          <div id="handoffDashboardCards" class="hr-cutoff-dashboard-grid" aria-live="polite"></div>
+          <section class="handoff-separation-metrics" aria-labelledby="handoffSeparationDashboardTitle">
+            <h4 id="handoffSeparationDashboardTitle">Separation Tasks</h4>
+            <div id="handoffSeparationDashboardCards" class="hr-cutoff-dashboard-grid" aria-live="polite"></div>
+          </section>
         </section>
+        <details class="settings-section handoff-summary-section">
+          <summary><h3>Shift Handoff Preview</h3></summary>
+          <textarea id="handoffSummaryOutput" rows="16" readonly aria-label="Generated shift handoff summary" placeholder="Select or create a cutoff to preview the handoff."></textarea>
+        </details>
       </section>
 
       <section id="myHrLogPanel" class="panel" hidden>
         <div class="task-dashboard-heading">
           <h2>My OT &amp; Schedule</h2>
-          <span id="hrLogReadOnlyBadge" class="badge cutoff-read-only-badge" hidden>Selected Cutoff: Completed / Read-Only</span>
+          <div class="task-dashboard-heading-actions">
+            <span id="hrLogReadOnlyBadge" class="badge cutoff-read-only-badge" hidden>Selected Cutoff: Completed / Read-Only</span>
+          </div>
         </div>
-        <p id="hrLogReadOnlyMessage" class="hint" hidden>The selected cutoff's schedule items are read-only. OT can still be logged outside completed cutoff dates.</p>
-        <p id="hrLogUserMessage" class="hint" hidden>Set your name in Settings before adding OT entries.</p>
-        <section class="settings-section">
-          <h3>Rendered Overtime</h3>
-          <form id="hrOvertimeForm" class="hr-log-form">
-            <input id="hrOvertimeId" type="hidden">
-            <label>
-              Date
-              <input id="hrOvertimeDate" type="date" required>
-            </label>
-            <label>
-              Hours
-              <input id="hrOvertimeHours" type="number" min="0.01" step="0.01" required>
-            </label>
-            <label class="hr-log-wide">
-              Short Note
-              <input id="hrOvertimeNote" maxlength="300" placeholder="Optional">
-            </label>
-            <div class="button-row hr-log-wide">
-              <button id="saveHrOvertimeButton" class="primary" type="submit">Add OT Entry</button>
-              <button id="cancelHrOvertimeEdit" class="secondary" type="button" hidden>Cancel Edit</button>
-            </div>
-          </form>
-          <p id="hrOvertimeTotal" class="task-count-label" aria-live="polite">Select a cutoff in Cutoff Tracker to see its OT total.</p>
-          <p class="hint">Only hours are recorded. The total is for the active cutoff; dates outside completed cutoff periods can still be logged.</p>
+        <p id="hrLogReadOnlyMessage" class="hint" hidden>Schedule items in the selected completed cutoff are read-only. Select an open cutoff to add or edit overtime.</p>
+        <p id="hrLogUserMessage" class="hint" hidden>Set your name in Settings before adding overtime or schedule requests.</p>
+        <section class="settings-section hr-cutoff-dashboard" aria-labelledby="hrCutoffDashboardTitle">
+          <div class="section-heading">
+            <h3 id="hrCutoffDashboardTitle">My Cutoff Snapshot</h3>
+            <span id="hrCutoffDashboardPeriod" class="hint">Choose a cutoff in Cutoff Tracker.</span>
+          </div>
+          <div id="hrCutoffDashboardCards" class="hr-cutoff-dashboard-grid" aria-live="polite"></div>
+        </section>
+        <details class="settings-section hr-schedule-calendar-details" open>
+          <summary><h3 id="hrScheduleCalendarTitle">OT &amp; Schedule Calendar</h3></summary>
+          <p class="hint">Review overtime and schedule requests together. Pending schedule requests become overdue after the reminder interval.</p>
           <div class="calendar-toolbar">
             <div class="calendar-period-controls">
-              <button id="hrOvertimePreviousButton" class="secondary" type="button" aria-label="Previous OT Week">&larr;</button>
-              <button id="hrOvertimeTodayButton" class="secondary" type="button">This Week</button>
-              <button id="hrOvertimeNextButton" class="secondary" type="button" aria-label="Next OT Week">&rarr;</button>
-              <h3 id="hrOvertimePeriodLabel" aria-live="polite"></h3>
+              <button id="hrSchedulePreviousButton" class="secondary" type="button" aria-label="Previous Schedule Period">&larr;</button>
+              <button id="hrScheduleTodayButton" class="secondary" type="button">Today</button>
+              <button id="hrScheduleNextButton" class="secondary" type="button" aria-label="Next Schedule Period">&rarr;</button>
+              <h3 id="hrSchedulePeriodLabel" aria-live="polite"></h3>
+            </div>
+            <div class="filter-buttons" role="group" aria-label="Overtime and Schedule Calendar View">
+              <button id="hrScheduleWeekButton" class="active" type="button" data-hr-schedule-view="week">Week</button>
+              <button id="hrScheduleMonthButton" type="button" data-hr-schedule-view="month">Month</button>
             </div>
           </div>
           <div class="calendar-grid-scroll">
-            <div id="hrOvertimeWeekGrid" class="shift-calendar-grid week-view hr-log-calendar" aria-label="Rendered Overtime Week Calendar"></div>
+            <div id="hrScheduleCalendarGrid" class="shift-calendar-grid week-view hr-log-calendar" aria-label="HR Schedule Calendar"></div>
           </div>
-          <div id="hrOvertimeList" class="record-list" aria-live="polite"></div>
+        </details>
+        <section class="settings-section">
+          <div class="section-heading">
+            <h3>Overtime &amp; Schedule Requests</h3>
+            <button id="addHrScheduleButton" class="primary" type="button">Add Request</button>
+          </div>
+          <p class="hint">Overtime dates must be inside the selected cutoff. Schedule requests can use any date outside completed cutoffs; pending requests use the reminder interval for follow-up.</p>
+          <p id="hrOvertimeTotal" class="task-count-label" aria-live="polite">Select a cutoff in Cutoff Tracker to see its OT total.</p>
           <details class="settings-section ot-earnings-details">
-            <summary><h4>OT Earnings Estimate</h4></summary>
+            <summary><h4>OT Earnings Estimate &amp; Report</h4></summary>
             <p class="hint">Optional estimate using the existing rate conversion settings. This does not change OT entries or payroll.</p>
             <div class="hr-log-form ot-earnings-form">
               <label>
@@ -371,78 +418,88 @@
                 <button id="clearOtEarningsButton" class="secondary" type="button">Clear all fields</button>
               </div>
             </div>
+            <section class="ot-report-preview-section">
+              <h4>Overtime Report</h4>
+              <p class="hint">Preview the active cutoff's overtime hours and request types in a pop-up.</p>
+              <button id="openOtReportPreviewButton" class="secondary" type="button">Preview OT Report</button>
+            </section>
           </details>
-          <section class="settings-section ot-report-preview-section">
-            <h4>Rendered OT Report</h4>
-            <p class="hint">Preview the active cutoff's rendered OT report in a pop-up.</p>
-            <button id="openOtReportPreviewButton" class="secondary" type="button">Preview OT Report</button>
-          </section>
-        </section>
-        <section class="settings-section">
-          <h3>Schedule and Requests</h3>
-          <form id="hrScheduleForm" class="hr-log-form">
-            <input id="hrScheduleId" type="hidden">
-            <label>
-              Date
-              <input id="hrScheduleDate" type="date" required>
-            </label>
-            <label>
-              Shift Label
-              <input id="hrScheduleShiftLabel" maxlength="80" placeholder="For example, 9am-6pm">
-            </label>
-            <label>
-              Request Type
-              <select id="hrScheduleType" required>
-                <option value="shift">Shift</option>
-                <option value="dayoff">Day Off</option>
-                <option value="leave">Leave</option>
-              </select>
-            </label>
-            <label>
-              Status
-              <select id="hrScheduleStatus" required>
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-              </select>
-            </label>
-            <label>
-              Remind After (Hours)
-              <input id="hrScheduleRemindAfterHours" type="number" min="1" step="1" value="24" required>
-            </label>
-            <div class="button-row hr-log-wide">
-              <button id="saveHrScheduleButton" class="primary" type="submit">Add Request</button>
-              <button id="cancelHrScheduleEdit" class="secondary" type="button" hidden>Cancel Edit</button>
-            </div>
-          </form>
-          <p class="hint">Pending requests become overdue after the reminder interval. If no follow-up has been marked, the schedule date starts the timer.</p>
-          <div class="calendar-toolbar">
-            <div class="calendar-period-controls">
-              <button id="hrSchedulePreviousButton" class="secondary" type="button" aria-label="Previous Schedule Period">&larr;</button>
-              <button id="hrScheduleTodayButton" class="secondary" type="button">Today</button>
-              <button id="hrScheduleNextButton" class="secondary" type="button" aria-label="Next Schedule Period">&rarr;</button>
-              <h3 id="hrSchedulePeriodLabel" aria-live="polite"></h3>
-            </div>
-            <div class="filter-buttons" role="group" aria-label="Schedule Calendar View">
-              <button id="hrScheduleWeekButton" class="active" type="button" data-hr-schedule-view="week">Week</button>
-              <button id="hrScheduleMonthButton" type="button" data-hr-schedule-view="month">Month</button>
-            </div>
+          <div id="hrScheduleWorkspace" class="task-workspace">
+            <section class="task-reports" aria-label="Overtime and Schedule Requests">
+              <div class="hr-schedule-record-filters">
+                <label>
+                  From
+                  <input id="hrScheduleFilterStart" type="date">
+                </label>
+                <label>
+                  To
+                  <input id="hrScheduleFilterEnd" type="date">
+                </label>
+                <button id="resetHrScheduleDateFiltersButton" class="secondary" type="button">Selected Cutoff</button>
+              </div>
+              <p id="hrScheduleFilterMessage" class="hint" hidden></p>
+              <div id="hrScheduleList" class="record-list hr-log-record-grid" aria-live="polite"></div>
+            </section>
+            <aside id="hrScheduleEditorPanel" class="task-editor-panel" aria-label="Overtime and Schedule Request Details" hidden>
+              <form id="hrScheduleForm" class="task-form hr-log-form">
+                <input id="hrScheduleId" type="hidden">
+                <input id="hrScheduleRecordType" type="hidden" value="schedule">
+                <div class="task-form-heading">
+                  <h3 id="hrScheduleFormHeading">Add Request</h3>
+                  <button id="closeHrScheduleEditorButton" class="icon-button" type="button" aria-label="Close Request Details" title="Close Request Details">&times;</button>
+                </div>
+                <label>
+                  Date
+                  <input id="hrScheduleDate" type="date" required>
+                </label>
+                <label>
+                  Request Type
+                  <select id="hrScheduleType" required>
+                    <option value="post-shift-overtime">Post-Shift Overtime</option>
+                    <option value="pre-shift-overtime">Pre-Shift Overtime</option>
+                    <option value="shift">Shift</option>
+                    <option value="dayoff">Day Off</option>
+                    <option value="leave">Leave</option>
+                  </select>
+                </label>
+                <label id="hrScheduleShiftLabelField">
+                  Shift Label
+                  <input id="hrScheduleShiftLabel" maxlength="80" placeholder="For example, 9am-6pm">
+                </label>
+                <label id="hrScheduleHoursField" hidden>
+                  OT Hours
+                  <input id="hrScheduleHours" type="number" min="0.01" step="0.01">
+                </label>
+                <label>
+                  Remarks
+                  <input id="hrScheduleNote" maxlength="300" placeholder="Optional">
+                </label>
+                <label id="hrScheduleStatusField">
+                  Status
+                  <select id="hrScheduleStatus" required>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </label>
+                <label id="hrScheduleRemindField">
+                  Remind After (Hours)
+                  <input id="hrScheduleRemindAfterHours" type="number" min="1" step="1" value="24" required>
+                </label>
+                <div class="button-row hr-log-wide">
+                  <button id="saveHrScheduleButton" class="primary" type="submit">Add Request</button>
+                  <button id="cancelHrScheduleEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+                </div>
+              </form>
+            </aside>
           </div>
-          <div class="calendar-grid-scroll">
-            <div id="hrScheduleCalendarGrid" class="shift-calendar-grid week-view hr-log-calendar" aria-label="HR Schedule Calendar"></div>
-          </div>
-          <div id="hrScheduleList" class="record-list" aria-live="polite"></div>
         </section>
       </section>
-
       <section id="clientEmployeesPanel" class="panel" hidden>
-          <div class="task-dashboard-heading">
-            <h2>Roster &amp; Cutoffs</h2>
+          <div class="task-dashboard-heading client-employee-page-heading">
+            <h2>Employees &amp; Cutoffs</h2>
             <div class="task-dashboard-heading-actions">
-              <input id="clientEmployeeImportFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-              <button id="importClientEmployeesButton" class="secondary" type="button">Import Excel</button>
-              <button id="exportClientEmployeesButton" class="secondary" type="button">Export Excel</button>
-              <button id="addClientEmployeeButton" class="primary" type="button">Add Client Employee</button>
+              <button id="deleteTrackerCutoffButton" class="danger" type="button">Delete Selected Cutoff</button>
             </div>
           </div>
         <section class="settings-section">
@@ -458,9 +515,13 @@
             </label>
             <button class="secondary" type="submit">New Cutoff</button>
           </form>
-          <p class="hint">The cutoff label is generated from the dates. New cycles clone the roster and reset checklist progress. Existing cutoff cycles are retained.</p>
+          <p class="hint">The cutoff label is generated from the dates. New cycles copy active employees and reset checklist progress. Existing cutoff cycles are retained.</p>
+          <details id="deletedCutoffsDetails" class="task-filters deleted-cutoffs-details">
+            <summary>Recently Deleted Cutoff Data — undo available for 30 days</summary>
+            <div id="deletedCutoffList" class="record-list" aria-live="polite"></div>
+          </details>
         </section>
-        <p class="hint">This employee roster and its cutoff cycles are saved in the selected folder.</p>
+        <p class="hint">Employee records and cutoff cycles are saved in the selected folder.</p>
         <section class="settings-section">
           <h3>Client Employees</h3>
           <div id="clientEmployeeWorkspace" class="task-workspace">
@@ -477,9 +538,22 @@
                     <option value="">All Departments</option>
                   </select>
                 </label>
+                <label class="checkbox-label">
+                  <input id="clientEmployeeExcludeSeparated" type="checkbox" checked>
+                  <span>Exclude Separated</span>
+                </label>
               </div>
             </details>
             <section class="task-reports" aria-label="Client Employees">
+              <div class="section-heading client-employee-section-heading">
+                <h3>Client Employees</h3>
+                <div class="client-employee-header-actions">
+                  <input id="clientEmployeeImportFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+                  <button id="importClientEmployeesButton" class="secondary" type="button">Import Excel</button>
+                  <button id="exportClientEmployeesButton" class="secondary" type="button">Export Excel</button>
+                  <button id="addClientEmployeeButton" class="primary" type="button">Add Client Employee</button>
+                </div>
+              </div>
               <div id="clientEmployeeList" class="record-list client-employee-card-grid" aria-live="polite"></div>
             </section>
             <aside id="clientEmployeeEditorPanel" class="task-editor-panel" aria-label="Client Employee Details" hidden>
@@ -491,21 +565,37 @@
                     <button id="closeClientEmployeeEditorButton" class="icon-button" type="button" aria-label="Close Client Employee Details" title="Close Client Employee Details">&times;</button>
                   </div>
                 </div>
-                <label>
-                  Employee Name
-                  <input id="clientEmployeeName" required maxlength="120">
-                </label>
-                <label>
-                  Position
-                  <input id="clientEmployeePosition" maxlength="120">
-                </label>
-                <label>
-                  Department
-                  <select id="clientEmployeeDepartment" required>
-                    <option value="">Choose a Department</option>
-                  </select>
-                  <span class="hint">Required. Saved as this employee's default department.</span>
-                </label>
+                <section class="client-employee-form-section client-employee-personal-section">
+                  <label>
+                    Employee Name
+                    <input id="clientEmployeeName" required maxlength="120">
+                  </label>
+                  <label>
+                    Hired Date
+                    <input id="clientEmployeeHiredDate" type="date">
+                  </label>
+                </section>
+                <section class="client-employee-form-section client-employee-work-section" aria-labelledby="clientEmployeeWorkHeading">
+                  <h4 id="clientEmployeeWorkHeading">Department &amp; Position</h4>
+                  <label>
+                    Department
+                    <select id="clientEmployeeDepartment" required>
+                      <option value="">Choose a Department</option>
+                    </select>
+                    <span class="hint">Required. Saved as this employee's default department.</span>
+                  </label>
+                  <label>
+                    Position
+                    <input id="clientEmployeePosition" maxlength="120">
+                  </label>
+                </section>
+                <section id="clientEmployeeSeparationSection" class="client-employee-form-section client-employee-separation-form-section" aria-labelledby="clientEmployeeSeparationHeading" hidden>
+                  <h4 id="clientEmployeeSeparationHeading">Separation</h4>
+                  <label id="clientEmployeeResignedDateField">
+                    Effective Date
+                    <input id="clientEmployeeResignedDate" type="date" disabled>
+                  </label>
+                </section>
                 <div class="button-row">
                   <button id="saveClientEmployeeButton" class="primary" type="submit">Add Client Employee</button>
                   <button id="cancelClientEmployeeEdit" class="secondary" type="button" hidden>Cancel</button>
@@ -581,66 +671,164 @@
 
       <section id="resignedEmployeesPanel" class="panel" hidden>
         <div class="task-dashboard-heading">
-          <h2>Resigned Employee Clearance &amp; Final Pay</h2>
+          <h2>Employee Separation Records &amp; Clearance</h2>
+          <div class="task-dashboard-heading-actions">
+            <button id="exportResignedDataButton" class="secondary" type="button">Export Separation Data</button>
+          </div>
         </div>
         <p id="resignedClientIndicator" class="hint">Records are saved in the selected client folder.</p>
         <section class="settings-section">
-          <h3 id="resignedEmployeeFormHeading">Add Resigned Employee</h3>
-          <form id="resignedEmployeeForm" class="hr-log-form">
-            <input id="resignedEmployeeId" type="hidden">
-            <label>
-              Employee Name
-              <div class="task-employee-input-row resigned-employee-input-row">
-                <input id="resignedEmployeeName" list="resignedEmployeeNameSuggestions" autocomplete="off" maxlength="120" placeholder="Search client employee names" title="Choose a name from this client's employee roster. Add missing employees in Roster &amp; Cutoffs." required>
-                <button id="clearResignedEmployeeNameButton" class="secondary" type="button" aria-label="Clear selected employee name" hidden>Clear</button>
-              </div>
-              <datalist id="resignedEmployeeNameSuggestions"></datalist>
-            </label>
-            <label>
-              Clearance Status
-              <select id="resignedClearanceStatus" required>
-                <option value="pending">Pending</option>
-                <option value="in-progress">In Progress</option>
-                <option value="cleared">Cleared</option>
-              </select>
-            </label>
-            <label>
-              Final Pay Status
-              <select id="resignedFinalPayStatus" required>
-                <option value="pending">Pending</option>
-                <option value="computed">Computed</option>
-                <option value="released">Released</option>
-              </select>
-            </label>
-            <label class="hr-log-wide">
-              Notes
-              <textarea id="resignedEmployeeNotes" rows="3" maxlength="1000" placeholder="Optional handoff or follow-up notes"></textarea>
-            </label>
-            <div class="button-row hr-log-wide">
-              <button id="saveResignedEmployeeButton" class="primary" type="submit">Add Record</button>
-              <button id="cancelResignedEmployeeEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+          <details id="separationTypeOptionsDetails" class="task-filters">
+            <summary>Manage Separation Types</summary>
+            <div class="separation-type-options-content">
+              <form id="separationTypeOptionForm" class="hr-separation-type-form">
+                <input id="separationTypeOptionOriginal" type="hidden">
+                <label>
+                  Type of Separation
+                  <input id="separationTypeOptionName" maxlength="80" required>
+                </label>
+                <div class="button-row">
+                  <button id="saveSeparationTypeOptionButton" class="secondary" type="submit">Add Option</button>
+                  <button id="cancelSeparationTypeOptionButton" class="secondary" type="button" hidden>Cancel Edit</button>
+                </div>
+              </form>
+              <label class="separation-type-option-search">
+                Search Separation Types
+                <input id="separationTypeOptionSearch" type="search" placeholder="Search configured types">
+              </label>
+              <div id="separationTypeOptionsList" class="record-list separation-type-options-grid" aria-live="polite"></div>
             </div>
-          </form>
+          </details>
         </section>
-        <section class="settings-section" aria-label="Resigned Employee Records">
-          <h3>Clearance Records</h3>
-          <div id="resignedEmployeeList" class="record-list" aria-live="polite"></div>
+        <section class="settings-section" aria-label="Separation Records">
+          <div class="section-heading separation-record-section-heading">
+            <h3>Separation Records</h3>
+            <button id="addResignedEmployeeButton" class="primary" type="button">Add Separation Record</button>
+          </div>
+          <div class="separation-record-filters">
+              <label>
+                Search Records
+                <input id="separationRecordSearch" type="search" placeholder="Search employee, notes, or replacement">
+              </label>
+              <label>
+                Type of Separation
+                <select id="separationRecordTypeFilter">
+                  <option value="">All Types</option>
+                </select>
+              </label>
+              <button id="clearSeparationRecordFiltersButton" class="secondary" type="button">Clear Filters</button>
+          </div>
+          <div id="resignedWorkspace" class="task-workspace">
+            <section class="task-reports" aria-label="Separation Record List">
+              <div id="resignedEmployeeList" class="record-list client-employee-card-grid" aria-live="polite"></div>
+            </section>
+            <aside id="resignedEditorPanel" class="task-editor-panel" aria-label="Separation Record Details" hidden>
+              <form id="resignedEmployeeForm" class="task-form hr-log-form">
+                <input id="resignedEmployeeId" type="hidden">
+                <div class="task-form-heading">
+                  <h3 id="resignedEmployeeFormHeading">Add Separation Record</h3>
+                  <button id="closeResignedEmployeeEditorButton" class="icon-button" type="button" aria-label="Close Separation Record Details" title="Close Separation Record Details">&times;</button>
+                </div>
+                <label>
+                  Employee Name
+                  <div class="task-employee-input-row resigned-employee-input-row">
+                    <input id="resignedEmployeeName" list="resignedEmployeeNameSuggestions" autocomplete="off" maxlength="120" placeholder="Search client employee names" title="Choose a name from this client's employees. Add missing employees in Employees &amp; Cutoffs." required>
+                    <button id="clearResignedEmployeeNameButton" class="secondary" type="button" aria-label="Clear selected employee name" hidden>Clear</button>
+                  </div>
+                  <datalist id="resignedEmployeeNameSuggestions"></datalist>
+                </label>
+                <label>
+                  Type of Separation
+                  <select id="resignedSeparationType" required>
+                    <option value="">Choose a type of separation</option>
+                  </select>
+                </label>
+                <label>
+                  Replacement
+                  <input id="resignedReplacement" maxlength="120">
+                </label>
+                <label>
+                  Clearance Status
+                  <select id="resignedClearanceStatus" required>
+                    <option value="pending">Pending</option>
+                    <option value="in-progress">In Progress</option>
+                    <option value="cleared">Cleared</option>
+                  </select>
+                </label>
+                <label>
+                  Final Pay Status
+                  <select id="resignedFinalPayStatus" required>
+                    <option value="pending">Pending</option>
+                    <option value="computed">Computed</option>
+                    <option value="released">Released</option>
+                  </select>
+                </label>
+                <label>
+                  Effective Date (Last Day)
+                  <input id="resignedEmployeeDate" type="date" required>
+                </label>
+                <label class="hr-log-wide">
+                  Remarks
+                  <textarea id="resignedEmployeeNotes" rows="3" maxlength="1000" placeholder="Optional remarks or handoff notes"></textarea>
+                </label>
+                <div class="button-row hr-log-wide">
+                  <button id="saveResignedEmployeeButton" class="primary" type="submit">Add Record</button>
+                  <button id="cancelResignedEmployeeEdit" class="secondary" type="button" hidden>Cancel Edit</button>
+                </div>
+              </form>
+            </aside>
+          </div>
         </section>
       </section>
 
       <dialog id="otReportPreviewDialog" aria-labelledby="otReportPreviewTitle">
         <div class="ot-report-dialog">
           <div class="dialog-heading">
-            <h2 id="otReportPreviewTitle">Rendered OT Report</h2>
+            <h2 id="otReportPreviewTitle">Overtime Report</h2>
             <button id="closeOtReportPreviewButton" class="icon-button" type="button" aria-label="Close OT Report Preview" title="Close OT Report Preview">&times;</button>
           </div>
-          <textarea id="otReportPreview" rows="14" readonly aria-label="Rendered OT report preview" placeholder="Select a cutoff to preview the OT report."></textarea>
+          <textarea id="otReportPreview" rows="14" readonly aria-label="Overtime report preview" placeholder="Select a cutoff to preview the OT report."></textarea>
         </div>
       </dialog>
 
       <section id="settingsPanel" class="panel">
-        <h2>Settings</h2>
-        <section class="settings-section" aria-label="Folder Configuration">
+        <div class="task-dashboard-heading settings-page-heading">
+          <h2>Settings</h2>
+        </div>
+        <div class="settings-page-grid">
+        <details class="settings-section settings-page-card settings-user-guide" open>
+          <summary><h3>Quick User Guide — Start Here</h3></summary>
+          <p>First choose the folder for your client records and save your name in Settings. Open a topic below whenever you need a reminder.</p>
+          <details class="user-guide-topic">
+            <summary>Start and close a cutoff</summary>
+            <ol>
+              <li>In <strong>Employees &amp; Cutoffs</strong>, add or import the client employees who need tracking.</li>
+              <li>Select the cutoff start and end dates, then choose <strong>New Cutoff</strong>.</li>
+              <li>Open <strong>Cutoff Tracker</strong> and select that cutoff. Open each employee card to record attendance, RTW information when applicable, and DTR progress.</li>
+              <li>Review the employee cards and filters. Use <strong>Mark All Visible as Completed</strong> only after checking that the visible employees are ready.</li>
+              <li>When the cutoff is ready to close, select <strong>Mark as Completed</strong> in the top header and confirm the summary. The cutoff becomes read-only. Uncheck it to reopen the cutoff for corrections.</li>
+            </ol>
+          </details>
+          <details class="user-guide-topic">
+            <summary>Record an employee separation</summary>
+            <ol>
+              <li>Open <strong>Separation Records</strong> and select <strong>Add Separation Record</strong>.</li>
+              <li>Choose the employee and separation type. Review the effective date, which is the employee's last day, and update it if needed.</li>
+              <li>Add replacement information or remarks, then save the record.</li>
+              <li>Update clearance and final-pay progress as work is completed. Use <strong>Export Separation Data</strong> when you need a spreadsheet.</li>
+            </ol>
+          </details>
+          <details class="user-guide-topic">
+            <summary>Manage My OT and schedule requests</summary>
+            <ol>
+              <li>Confirm your name is saved in Settings, then open <strong>My OT &amp; Schedule</strong>.</li>
+              <li>Select the cutoff and choose <strong>Add Request</strong>. Select the request type, date, and details; overtime dates must be within the selected cutoff.</li>
+              <li>Choose the appropriate status. Pending requests can remind you when follow-up is due. Changing an approved request back to Pending starts a fresh reminder period.</li>
+              <li>Use the OT &amp; Schedule Calendar to review requests. Select a request card to edit it, then save your changes.</li>
+            </ol>
+          </details>
+        </details>
+        <section class="settings-section settings-page-card" aria-label="Folder Configuration">
           <h3>Database Folder</h3>
           <p class="hint">Choose the local folder that stores this client's HR records. Selecting another folder switches the active client database.</p>
           <div id="folderSelection" class="folder-selection">
@@ -648,11 +836,11 @@
             <button id="chooseFolderButton" class="secondary" type="button">Choose Folder</button>
           </div>
         </section>
-        <form id="userSettingsForm" class="settings-section">
+        <form id="userSettingsForm" class="settings-section settings-page-card settings-user-form">
           <h3>Current User</h3>
           <label>
-            Name
-            <input id="currentUserName" maxlength="120" autocomplete="name" required>
+            First and Last Name
+            <input id="currentUserName" maxlength="120" autocomplete="name" placeholder="First Last" required>
           </label>
           <label>
             Initials
@@ -678,22 +866,76 @@
           </label>
           <button class="primary" type="submit">Save Settings</button>
         </form>
-        <section class="settings-section" aria-label="Department Management">
-          <h3 id="departmentFormHeading">Departments</h3>
-          <form id="departmentForm" class="hr-log-form">
-            <input id="departmentId" type="hidden">
-            <label>
-              Department Name
-              <input id="departmentName" maxlength="80" required>
-            </label>
-            <div class="button-row hr-log-wide">
-              <button id="saveDepartmentButton" class="primary" type="submit">Add Department</button>
-              <button id="cancelDepartmentEditButton" class="secondary" type="button" hidden>Cancel Edit</button>
-            </div>
-          </form>
-          <div id="departmentList" class="record-list" aria-live="polite"></div>
+        <section class="settings-section settings-page-card settings-hr-employees-card" aria-label="HR Employee Management" hidden>
+          <div class="section-heading">
+            <h3>HR Employees</h3>
+            <button id="addEmployeeButton" class="primary" type="button">Add HR Employee</button>
+          </div>
+          <div id="employeeWorkspace" class="task-workspace">
+            <details id="employeeFiltersDetails" class="task-filters">
+              <summary id="employeeFiltersSummary">Search HR Employees</summary>
+              <div class="task-filter-content">
+                <label>
+                  Search HR Employees
+                  <input id="employeeSearch" type="search" placeholder="Search by first or last name">
+                </label>
+              </div>
+            </details>
+            <section class="task-reports" aria-label="HR Employee List">
+              <div id="employeeList" class="record-list employee-card-grid" aria-live="polite"></div>
+            </section>
+            <aside id="employeeEditorPanel" class="task-editor-panel" aria-label="HR Employee Details" hidden>
+              <form id="employeeForm" class="task-form hr-employee-form">
+                <input id="employeeId" type="hidden">
+                <div class="task-form-heading">
+                  <h3 id="employeeFormHeading">Add HR Employee</h3>
+                  <button id="closeEmployeeEditorButton" class="icon-button" type="button" aria-label="Close HR Employee Details" title="Close HR Employee Details">&times;</button>
+                </div>
+                <label>
+                  First Name
+                  <input id="employeeFirstName" maxlength="80" autocomplete="given-name" required>
+                </label>
+                <label>
+                  Last Name
+                  <input id="employeeLastName" maxlength="80" autocomplete="family-name" required>
+                </label>
+                <div class="button-row">
+                  <button id="saveEmployeeButton" class="primary" type="submit">Add HR Employee</button>
+                  <button id="cancelEmployeeEdit" class="secondary" type="button" hidden>Cancel</button>
+                </div>
+              </form>
+            </aside>
+          </div>
         </section>
-        <section class="settings-section">
+        <section class="settings-section settings-page-card settings-department-card" aria-label="Department Management">
+          <div class="section-heading">
+            <h3>Departments</h3>
+            <button id="addDepartmentButton" class="primary" type="button">Add Department</button>
+          </div>
+          <div id="departmentWorkspace" class="task-workspace">
+            <section class="task-reports" aria-label="Department List">
+              <div id="departmentList" class="record-list department-card-grid" aria-live="polite"></div>
+            </section>
+            <aside id="departmentEditorPanel" class="task-editor-panel" aria-label="Department Details" hidden>
+              <form id="departmentForm" class="task-form department-form">
+                <input id="departmentId" type="hidden">
+                <div class="task-form-heading">
+                  <h3 id="departmentFormHeading">Add Department</h3>
+                  <button id="closeDepartmentEditorButton" class="icon-button" type="button" aria-label="Close Department Details" title="Close Department Details">&times;</button>
+                </div>
+                <label>
+                  Department Name
+                  <input id="departmentName" maxlength="80" required>
+                </label>
+                <div class="button-row">
+                  <button id="saveDepartmentButton" class="primary" type="submit">Add Department</button>
+                  <button id="cancelDepartmentEditButton" class="secondary" type="button" hidden>Cancel Edit</button>
+                </div>
+              </form>
+          </aside>
+          </div>
+        </section>
+        <section class="settings-section settings-page-card settings-backup-card">
           <h3>JSON Backup</h3>
           <p class="hint">Backup and restore the active cutoff selected in Cutoff Tracker. Import replaces only that cutoff's records after confirmation.</p>
           <input id="cutoffBackupFile" type="file" accept=".json,application/json" hidden>
@@ -702,7 +944,8 @@
             <button id="importCutoffBackupButton" class="secondary" type="button">Import Active Cutoff</button>
           </div>
         </section>
-        <p class="hint">Your records are saved in <code>hr-shift-handoff.json</code> inside the selected folder. The client name is taken from that folder.</p>
+        <p class="hint settings-page-note">Your records are saved in <code>hr-shift-handoff.json</code> inside the selected folder. The client name is taken from that folder.</p>
+        </div>
       </section>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <div id="followUpToast" class="toast follow-up-toast" role="alert" aria-live="assertive" hidden>
