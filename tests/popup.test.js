@@ -58,13 +58,16 @@ class Element {
   }
 
   querySelectorAll(selector) {
-    const descendants = this.children.flatMap((child) => [child, ...child.querySelectorAll()]);
+    const descendants = this.children.flatMap((child) => [
+      child,
+      ...(typeof child.querySelectorAll === "function" ? child.querySelectorAll() : []),
+    ]);
     if (!selector) return descendants;
     if (selector.startsWith(".")) {
-      return descendants.filter((element) => element.className.split(/\s+/).includes(selector.slice(1)));
+      return descendants.filter((element) => (element.className || "").split(/\s+/).includes(selector.slice(1)));
     }
     if (selector === "[data-calendar-date]") {
-      return descendants.filter((element) => Boolean(element.dataset.calendarDate));
+      return descendants.filter((element) => Boolean(element.dataset?.calendarDate));
     }
     return [];
   }
@@ -132,12 +135,14 @@ class Workbook {
     const worksheet = new Worksheet(name);
     if (name === "Tasks") exportedTasksWorksheet = worksheet;
     if (name === "Client Employees") exportedClientEmployeesWorksheet = worksheet;
+    if (name === "Attendance Monitoring") exportedAttendanceWorksheet = worksheet;
     return worksheet;
   }
 }
 
 let exportedTasksWorksheet;
 let exportedClientEmployeesWorksheet;
+let exportedAttendanceWorksheet;
 
 function createContext() {
   const elements = new Map();
@@ -1464,8 +1469,22 @@ test("handoff and OT reports use the built-in Teams-friendly formats", () => {
   assert.match(handoff, /^SHIFT HANDOFF/);
   assert.match(handoff, /Prepared by: Alex HR \(AH\)/);
   assert.doesNotMatch(handoff, /\*\*|^#/m);
-  assert.match(vm.runInContext("elements.otReportPreview.value", context), /Rendered OT Report\nClient: HR Operations Handoff\nCutoff: Feb 1 – Feb 15, 2026/);
+  assert.match(vm.runInContext("elements.otReportPreview.value", context), /Rendered OT Report\nClient: CutoffPulse\nCutoff: Feb 1 – Feb 15, 2026/);
   assert.match(vm.runInContext("elements.otReportPreview.value", context), /2026-02-04: 2.5 hours — Coverage/);
+});
+
+test("multiline handoff notes keep continuations aligned and trim uneven source indentation", () => {
+  const context = createContext();
+  const lines = vm.runInContext(`(() => {
+    const output = [];
+    appendIndentedHandoffNote(output, "  - Note: ", "First line\\n    Second line\\n\\n Third line ");
+    return output;
+  })()`, context);
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(lines)),
+    ["  - Note: First line", "          Second line", "", "          Third line"],
+  );
 });
 
 test("employee completion excludes absent, OT, and leave while requiring DTR and applicable BTW", async () => {
@@ -1522,7 +1541,7 @@ test("employee completion excludes absent, OT, and leave while requiring DTR and
   assert.equal(vm.runInContext("database.employeeCutoffRecords[0].checks.btw", context), false);
 });
 
-test("marking an employee completed automatically checks DTR", async () => {
+test("marking an employee completed automatically checks DTR after RTW notification is complete", async () => {
   const context = createContext();
   vm.runInContext(`
     database = createEmptyDatabase();
@@ -1530,9 +1549,19 @@ test("marking an employee completed automatically checks DTR", async () => {
     database.cutoffCycles = [{
       id: "cutoff-a", name: "February", startDate: "2026-02-01", endDate: "2026-02-28",
     }];
-    database.employeeCutoffRecords = [
-      createEmployeeCutoffRecord(database.clientEmployees[0], "cutoff-a"),
-    ];
+    const employeeRecord = createEmployeeCutoffRecord(database.clientEmployees[0], "cutoff-a");
+    employeeRecord.attendanceEntries = [{
+      id: "sick-entry-a",
+      type: "sick",
+      date: "2026-02-13",
+      btwSubmitted: true,
+    }];
+    employeeRecord.checks.btw = true;
+    employeeRecord.notifyThrough = "Email";
+    employeeRecord.notificationSent = true;
+    employeeRecord.rtwDate = "2026-02-14";
+    employeeRecord.receivedLeaveFormDate = "2026-02-14";
+    database.employeeCutoffRecords = [employeeRecord];
     selectedTrackerCutoffId = "cutoff-a";
     currentUserProfile = { name: "Alex HR", initials: "AH" };
     persist = async (next) => { database = next; };
@@ -1814,6 +1843,66 @@ test("schedule requests reject duplicate dates and types but allow another reque
   assert.equal(vm.runInContext("database.hrScheduleItems.length", context), 2);
 });
 
+test("moving approved OT and schedule requests back to pending resets their reminder timers", async () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.cutoffCycles = [{
+      id: "cutoff-current", startDate: "2026-02-01", endDate: "2026-02-28",
+    }];
+    database.hrOtEntries = [{
+      id: "ot-a", cutoffId: "cutoff-current", date: "2026-02-10",
+      requestType: "post-shift-overtime", hours: 2, status: "approved",
+      lastFollowedUpAt: "2026-02-11T00:00:00.000Z", remindAfterHours: 24,
+    }];
+    database.hrScheduleItems = [{
+      id: "schedule-a", date: "2026-02-12", shiftLabel: "9am-6pm",
+      requestType: "shift", status: "approved",
+      lastFollowedUpAt: "2026-02-13T00:00:00.000Z", remindAfterHours: 24,
+    }];
+    selectedTrackerCutoffId = "cutoff-current";
+    currentUserProfile = { name: "Alex HR", initials: "AH" };
+    persist = async (next) => { database = next; };
+    showToast = () => {};
+    elements.hrScheduleRecordType.value = "overtime";
+    elements.hrScheduleId.value = "ot-a";
+    elements.hrScheduleDate.value = "2026-02-10";
+    elements.hrScheduleType.value = "post-shift-overtime";
+    elements.hrScheduleHours.value = "2";
+    elements.hrScheduleStatus.value = "pending";
+    elements.hrScheduleRemindAfterHours.value = "24";
+  `, context);
+
+  await vm.runInContext("saveHrSchedule()", context);
+  assert.equal(
+    vm.runInContext("isScheduleReminderOverdue(database.hrOtEntries[0])", context),
+    false,
+  );
+  assert.ok(
+    Date.parse(vm.runInContext("database.hrOtEntries[0].lastFollowedUpAt", context))
+      > Date.now() - 1000,
+  );
+
+  vm.runInContext(`
+    elements.hrScheduleRecordType.value = "schedule";
+    elements.hrScheduleId.value = "schedule-a";
+    elements.hrScheduleDate.value = "2026-02-12";
+    elements.hrScheduleType.value = "shift";
+    elements.hrScheduleShiftLabel.value = "9am-6pm";
+    elements.hrScheduleStatus.value = "pending";
+    elements.hrScheduleRemindAfterHours.value = "24";
+  `, context);
+  await vm.runInContext("saveHrSchedule()", context);
+  assert.equal(
+    vm.runInContext("isScheduleReminderOverdue(database.hrScheduleItems[0])", context),
+    false,
+  );
+  assert.ok(
+    Date.parse(vm.runInContext("database.hrScheduleItems[0].lastFollowedUpAt", context))
+      > Date.now() - 1000,
+  );
+});
+
 test("overdue pending schedule items show a follow-up action that resets their reminder time", async () => {
   const context = createContext();
   vm.runInContext(`
@@ -2093,6 +2182,9 @@ test("tracker search and department sorting work with explicit employee completi
     database.employeeCutoffRecords = database.clientEmployees.map((employee) => (
       createEmployeeCutoffRecord(employee, "tracker-current")
     ));
+    database.employeeCutoffRecords[0].updatedAt = "2026-02-04T12:00:00.000Z";
+    database.employeeCutoffRecords[1].updatedAt = "2026-02-02T12:00:00.000Z";
+    database.employeeCutoffRecords[2].updatedAt = "2026-02-03T12:00:00.000Z";
     database.employeeCutoffRecords[0].checks.dtr = true;
     database.employeeCutoffRecords[0].completed = true;
     database.employeeCutoffRecords[0].checks.ot = false;
@@ -2103,11 +2195,53 @@ test("tracker search and department sorting work with explicit employee completi
 
   assert.deepEqual(
     JSON.parse(vm.runInContext(
-      "JSON.stringify(elements.trackerEmployeeList.children.map((card) => card.children[0].children[0].textContent))",
+      "JSON.stringify(elements.trackerEmployeeList.children.map((card) => card.children[0].children[0].children[0].textContent))",
       context,
     )),
     ["Alice Jones", "Ben Smith", "Mira Lee"],
   );
+  vm.runInContext(`
+    elements.trackerEmployeeSort.value = "name-desc";
+  `, context);
+  assert.deepEqual(
+    JSON.parse(vm.runInContext(
+      "JSON.stringify(getFilteredTrackerRecords(database.cutoffCycles[0]).map((record) => record.employeeName))",
+      context,
+    )),
+    ["Mira Lee", "Ben Smith", "Alice Jones"],
+  );
+  vm.runInContext(`
+    elements.trackerEmployeeSort.value = "department-desc";
+  `, context);
+  assert.deepEqual(
+    JSON.parse(vm.runInContext(
+      "JSON.stringify(getFilteredTrackerRecords(database.cutoffCycles[0]).map((record) => record.employeeName))",
+      context,
+    )),
+    ["Mira Lee", "Alice Jones", "Ben Smith"],
+  );
+  vm.runInContext(`
+    elements.trackerEmployeeSort.value = "updated";
+  `, context);
+  assert.deepEqual(
+    JSON.parse(vm.runInContext(
+      "JSON.stringify(getFilteredTrackerRecords(database.cutoffCycles[0]).map((record) => record.employeeName))",
+      context,
+    )),
+    ["Mira Lee", "Alice Jones", "Ben Smith"],
+  );
+  vm.runInContext(`
+    markTrackerCardSaved(database.employeeCutoffRecords[1]);
+    database.employeeCutoffRecords[1].updatedAt = "2026-02-05T12:00:00.000Z";
+    renderCutoffTracker();
+  `, context);
+  assert.equal(vm.runInContext("elements.trackerEmployeeList.children[0].dataset.trackerEmployee", context), "Ben Smith");
+  assert.equal(vm.runInContext("elements.trackerEmployeeList.children[0].className.includes('tracker-card-saved')", context), true);
+  assert.equal(vm.runInContext("elements.trackerEmployeeList.children[0].className.includes('tracker-card-moved-to-top')", context), true);
+  vm.runInContext(`
+    elements.trackerEmployeeSort.value = "department";
+    elements.trackerEmployeeSort.handlers.change();
+  `, context);
   assert.equal(vm.runInContext("elements.trackerCompletionCount.textContent", context), "Completed employees: 1 of 3");
   assert.equal(vm.runInContext("elements.trackerEmployeeList.children[2].className.includes('is-completed')", context), true);
   assert.equal(vm.runInContext("elements.trackerEmployeeList.children[2].querySelector('.client-employee-position')", context), null);
@@ -2117,9 +2251,410 @@ test("tracker search and department sorting work with explicit employee completi
   `, context);
   assert.equal(vm.runInContext("elements.trackerEmployeeList.children.length", context), 1);
   assert.equal(
-    vm.runInContext("elements.trackerEmployeeList.children[0].children[0].children[0].textContent", context),
+    vm.runInContext("elements.trackerEmployeeList.children[0].dataset.trackerEmployee", context),
     "Ben Smith",
   );
+});
+
+test("clicking a cutoff employee card opens its attendance and overtime sections", () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.clientEmployees = [{ name: "Jordan Lee", department: "Engineering" }];
+    database.cutoffCycles = [{
+      id: "tracker-current", name: "February 2026",
+      startDate: "2026-02-01", endDate: "2026-02-28",
+    }];
+    database.employeeCutoffRecords = [
+      createEmployeeCutoffRecord(database.clientEmployees[0], "tracker-current"),
+    ];
+    selectedTrackerCutoffId = "tracker-current";
+    renderCutoffTracker();
+    elements.trackerEmployeeList.handlers.click({
+      target: elements.trackerEmployeeList.children[0],
+    });
+  `, context);
+
+  assert.deepEqual(
+    JSON.parse(vm.runInContext(
+      "JSON.stringify(elements.trackerEmployeeList.children[0].children.filter((child) => child.dataset.trackerDrawerKey).map((drawer) => drawer.open))",
+      context,
+    )),
+    [true, true],
+  );
+});
+
+test("notification fields appear with the RTW control and date fields appear after RTW is submitted", () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.clientEmployees = [{ name: "Jordan Lee", department: "Engineering" }];
+    database.cutoffCycles = [{
+      id: "tracker-current", name: "February 2026",
+      startDate: "2026-02-01", endDate: "2026-02-28",
+    }];
+    const record = createEmployeeCutoffRecord(database.clientEmployees[0], "tracker-current");
+    record.attendanceEntries = [{
+      id: "sick-one", type: "sick", date: "2026-02-02", btwSubmitted: false,
+    }];
+    database.employeeCutoffRecords = [record];
+    selectedTrackerCutoffId = "tracker-current";
+    renderCutoffTracker();
+    const card = elements.trackerEmployeeList.children[0];
+    let attendanceDetails = card.children.find(
+      (child) => child.className === "tracker-attendance-details",
+    );
+    globalThis.notificationFieldsShownBeforeRtw = attendanceDetails.children[1].children.some(
+      (child) => child.className === "tracker-notification-fields",
+    );
+    globalThis.rtwDateHiddenBeforeRtw = !attendanceDetails.children[1].children.some(
+      (child) => child.className === "tracker-notification-date-row",
+    );
+    record.checks.btw = true;
+    record.attendanceEntries[0].btwSubmitted = true;
+    record.rtwDate = "2026-02-03";
+    record.receivedLeaveFormDate = "2026-02-03";
+    renderCutoffTracker();
+    attendanceDetails = elements.trackerEmployeeList.children[0].children.find(
+      (child) => child.className === "tracker-attendance-details",
+    );
+    const controls = attendanceDetails.children[1].children;
+    globalThis.attendanceControlOrder = controls.slice(-3).map((child) => child.className);
+    globalThis.rtwDateDisabled = controls.at(-2).children[0].children[0].disabled;
+    globalThis.receivedDateDisabled = controls.at(-2).children[1].children[0].disabled;
+    globalThis.rtwDateHasNoEditButton = controls.at(-2).children[0].children.length === 1;
+  `, context);
+
+  assert.equal(vm.runInContext("notificationFieldsShownBeforeRtw", context), true);
+  assert.equal(vm.runInContext("rtwDateHiddenBeforeRtw", context), true);
+  assert.deepEqual(
+    JSON.parse(vm.runInContext("JSON.stringify(attendanceControlOrder)", context)),
+    ["tracker-checks", "tracker-notification-date-row", "tracker-notification-fields"],
+  );
+  assert.equal(vm.runInContext("rtwDateDisabled", context), false);
+  assert.equal(vm.runInContext("receivedDateDisabled", context), false);
+  assert.equal(vm.runInContext("rtwDateHasNoEditButton", context), true);
+});
+
+test("date-range export clips multi-day absence to its selected range", async () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.clientEmployees = [
+      { name: "Jordan Lee", department: "Engineering", position: "Clerk" },
+      { name: "Taylor Nguyen", department: "Housekeeping", position: "Associate" },
+    ];
+    database.cutoffCycles = [{
+      id: "tracker-current", name: "February 2026",
+      startDate: "2026-02-01", endDate: "2026-02-15", completedAt: null,
+    }];
+    const jordan = createEmployeeCutoffRecord(database.clientEmployees[0], "tracker-current");
+    jordan.attendanceEntries = [{
+      id: "sick-range", type: "sick", date: "2026-02-01", endDate: "2026-02-10",
+      note: "Doctor visit", btwSubmitted: false,
+    }];
+    const taylor = createEmployeeCutoffRecord(database.clientEmployees[1], "tracker-current");
+    taylor.attendanceEntries = [{
+      id: "absent-outside-range", type: "absent", date: "2026-02-11", note: "Outside range",
+    }];
+    database.employeeCutoffRecords = [jordan, taylor];
+    selectedTrackerCutoffId = "tracker-current";
+    elements.trackerExportMode.value = "date-range";
+    elements.trackerExportStart.value = "2026-02-04";
+    elements.trackerExportEnd.value = "2026-02-06";
+    downloadWorkbook = (_buffer, filename) => { globalThis.exportedFilename = filename; };
+  `, context);
+
+  await vm.runInContext("exportFilteredTrackerData()", context);
+
+  assert.equal(exportedAttendanceWorksheet.rows.length, 5);
+  assert.equal(exportedAttendanceWorksheet.rows[4].name, "Jordan Lee");
+  assert.equal(exportedAttendanceWorksheet.rows[4].numberOfDays, 3);
+  assert.match(exportedAttendanceWorksheet.rows[4].dateOfAbsent, /February 4, 2026/);
+  assert.match(exportedAttendanceWorksheet.rows[4].dateOfAbsent, /February 6, 2026/);
+});
+
+test("date-range absence export aggregates matching entries across cutoffs", async () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.clientEmployees = [
+      { name: "Jordan Lee", department: "Engineering", position: "Clerk" },
+    ];
+    database.cutoffCycles = [
+      { id: "cutoff-one", name: "February 1-15", startDate: "2026-02-01", endDate: "2026-02-15" },
+      { id: "cutoff-two", name: "February 16-28", startDate: "2026-02-16", endDate: "2026-02-28" },
+    ];
+    const first = createEmployeeCutoffRecord(database.clientEmployees[0], "cutoff-one");
+    first.attendanceEntries = [{
+      id: "sick-one", type: "sick", date: "2026-02-14", note: "Visit", btwSubmitted: true,
+    }];
+    first.notifyThrough = "Messenger";
+    const second = createEmployeeCutoffRecord(database.clientEmployees[0], "cutoff-two");
+    second.attendanceEntries = [{
+      id: "leave-two", type: "vacation-leave", date: "2026-02-20", note: "Travel",
+    }];
+    database.employeeCutoffRecords = [first, second];
+    elements.trackerExportMode.value = "date-range";
+    elements.trackerExportStart.value = "2026-02-01";
+    elements.trackerExportEnd.value = "2026-02-28";
+    downloadWorkbook = (_buffer, filename) => { globalThis.exportedFilename = filename; };
+  `, context);
+
+  await vm.runInContext("exportFilteredTrackerData()", context);
+
+  assert.equal(exportedAttendanceWorksheet.rows.length, 5);
+  assert.equal(exportedAttendanceWorksheet.rows[4].name, "Jordan Lee");
+  assert.equal(exportedAttendanceWorksheet.rows[4].numberOfDays, 2);
+  assert.equal(exportedAttendanceWorksheet.rows[4].notification, "Yes");
+  assert.match(vm.runInContext("exportedFilename", context), /2026-02-01-2026-02-28/);
+});
+
+test("active cutoff absence export includes all absence dates in the selected cutoff", async () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.clientEmployees = [
+      { name: "Jordan Lee", department: "Engineering", position: "Clerk" },
+      { name: "Taylor Nguyen", department: "Housekeeping", position: "Associate" },
+    ];
+    database.cutoffCycles = [{
+      id: "tracker-current", name: "February 2026",
+      startDate: "2026-02-01", endDate: "2026-02-15", completedAt: null,
+    }];
+    const jordan = createEmployeeCutoffRecord(database.clientEmployees[0], "tracker-current");
+    jordan.attendanceEntries = [{
+      id: "sick-range", type: "sick", date: "2026-02-01", endDate: "2026-02-10",
+      note: "Doctor visit", btwSubmitted: false,
+    }];
+    const taylor = createEmployeeCutoffRecord(database.clientEmployees[1], "tracker-current");
+    taylor.attendanceEntries = [{
+      id: "absent", type: "absent", date: "2026-02-11", note: "Within cutoff",
+    }];
+    database.employeeCutoffRecords = [jordan, taylor];
+    selectedTrackerCutoffId = "tracker-current";
+    elements.trackerExportMode.value = "active-cutoff";
+    downloadWorkbook = (_buffer, filename) => { globalThis.exportedFilename = filename; };
+  `, context);
+
+  await vm.runInContext("exportFilteredTrackerData()", context);
+
+  assert.equal(exportedAttendanceWorksheet.rows.length, 6);
+  assert.equal(exportedAttendanceWorksheet.rows[4].name, "Jordan Lee");
+  assert.equal(exportedAttendanceWorksheet.rows[4].numberOfDays, 10);
+  assert.equal(exportedAttendanceWorksheet.rows[5].name, "Taylor Nguyen");
+});
+
+test("deleted cutoffs can be undone for 30 days only", () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    const cutoff = {
+      id: "cutoff-a",
+      startDate: "2026-02-01",
+      endDate: "2026-02-15",
+    };
+    database.deletedCutoffs = [{
+      deletedAt: new Date(Date.now() - (30 * 24 * 60 * 60 * 1000 - 1)).toISOString(),
+      cutoff,
+      employeeCutoffRecords: [],
+      hrOtEntries: [],
+    }];
+    renderDeletedCutoffs();
+    globalThis.undoButtonText = elements.deletedCutoffList.children[0].children[2].textContent;
+    database.deletedCutoffs[0].deletedAt = new Date(Date.now() - (30 * 24 * 60 * 60 * 1000 + 1)).toISOString();
+    renderDeletedCutoffs();
+    globalThis.expiredArchiveMessage = elements.deletedCutoffList.children[0].textContent;
+  `, context);
+
+  assert.equal(vm.runInContext("undoButtonText", context), "Undo Delete");
+  assert.equal(vm.runInContext("expiredArchiveMessage", context), "No cutoff data is available to undo.");
+});
+
+test("deleted cutoff employee cards can be restored to their original cutoff", async () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.cutoffCycles = [{
+      id: "cutoff-a",
+      name: "February 2026",
+      startDate: "2026-02-01",
+      endDate: "2026-02-15",
+      completedAt: null,
+    }];
+    database.employeeCutoffRecords = [
+      createEmployeeCutoffRecord({ name: "Jordan Lee", position: "" }, "cutoff-a"),
+    ];
+    window.confirm = () => true;
+    persist = async (next) => { database = next; };
+    showToast = () => {};
+  `, context);
+
+  await vm.runInContext('deleteTrackerEmployeeRecord("cutoff-a", "Jordan Lee")', context);
+  assert.equal(vm.runInContext("database.employeeCutoffRecords.length", context), 0);
+  assert.equal(vm.runInContext("database.deletedCutoffEntries.length", context), 1);
+  await vm.runInContext(
+    "restoreDeletedCutoffEntry(database.deletedCutoffEntries[0].id)",
+    context,
+  );
+  assert.equal(vm.runInContext("database.employeeCutoffRecords[0].employeeName", context), "Jordan Lee");
+  assert.equal(vm.runInContext("database.deletedCutoffEntries.length", context), 0);
+});
+
+test("clearing Notify Through unchecks notification in the saved cutoff record", async () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.cutoffCycles = [{
+      id: "tracker-current", name: "February 2026",
+      startDate: "2026-02-01", endDate: "2026-02-15", completedAt: null,
+    }];
+    const record = createEmployeeCutoffRecord(
+      { name: "Jordan Lee", department: "Engineering" },
+      "tracker-current",
+    );
+    record.notificationSent = true;
+    record.notifyThrough = "Messenger";
+    database.employeeCutoffRecords = [record];
+    currentUserProfile = { name: "HR User", initials: "HU" };
+    persist = async (next) => { database = next; };
+    const notifyThrough = document.createElement("input");
+    notifyThrough.type = "text";
+    notifyThrough.value = "";
+    notifyThrough.dataset.trackerField = "notifyThrough";
+    notifyThrough.dataset.trackerCutoffId = "tracker-current";
+    notifyThrough.dataset.trackerEmployee = "Jordan Lee";
+    globalThis.notifyThroughField = notifyThrough;
+  `, context);
+
+  await vm.runInContext("saveTrackerField(notifyThroughField)", context);
+
+  assert.equal(vm.runInContext("database.employeeCutoffRecords[0].notifyThrough", context), "");
+  assert.equal(vm.runInContext("database.employeeCutoffRecords[0].notificationSent", context), false);
+});
+
+test("unchecking RTW clears both RTW and received leave form dates", async () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.cutoffCycles = [{
+      id: "tracker-current", name: "February 2026",
+      startDate: "2026-02-01", endDate: "2026-02-15", completedAt: null,
+    }];
+    const record = createEmployeeCutoffRecord(
+      { name: "Jordan Lee", department: "Engineering" },
+      "tracker-current",
+    );
+    record.attendanceEntries = [{
+      id: "sick-one", type: "sick", date: "2026-02-02", btwSubmitted: true,
+    }];
+    record.checks.btw = true;
+    record.rtwDate = "2026-02-03";
+    record.receivedLeaveFormDate = "2026-02-03";
+    database.employeeCutoffRecords = [record];
+    currentUserProfile = { name: "HR User", initials: "HU" };
+    persist = async (next) => { database = next; };
+    const rtw = document.createElement("input");
+    rtw.type = "checkbox";
+    rtw.checked = false;
+    rtw.dataset.trackerField = "check";
+    rtw.dataset.checkName = "btw";
+    rtw.dataset.trackerCutoffId = "tracker-current";
+    rtw.dataset.trackerEmployee = "Jordan Lee";
+    globalThis.rtwField = rtw;
+  `, context);
+
+  await vm.runInContext("saveTrackerField(rtwField)", context);
+
+  assert.equal(vm.runInContext("database.employeeCutoffRecords[0].rtwDate", context), "");
+  assert.equal(vm.runInContext("database.employeeCutoffRecords[0].receivedLeaveFormDate", context), "");
+});
+
+test("notification checkbox is disabled and follows the notify-through value", () => {
+  const context = createContext();
+  vm.runInContext(`
+    const entry = createEmployeeCutoffRecord(
+      { name: "Jordan Lee", department: "Engineering" },
+      "tracker-current",
+    );
+    entry.attendanceEntries = [{ id: "sick", type: "sick", date: "2026-02-01" }];
+    entry.checks.btw = true;
+    entry.attendanceEntries[0].btwSubmitted = true;
+    entry.notifyThrough = "Messenger";
+    const fields = renderTrackerNotificationFields(
+      entry,
+      { id: "tracker-current" },
+      false,
+    );
+    globalThis.notificationInput = fields.children[0].children[0];
+  `, context);
+
+  assert.equal(vm.runInContext("notificationInput.checked", context), true);
+  assert.equal(vm.runInContext("notificationInput.disabled", context), true);
+});
+
+test("department cards open editing and expose a delete icon without an Edit button", () => {
+  const context = createContext();
+  context.Element = Element;
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.departments = ["Engineering"];
+    renderDepartmentList();
+    const card = elements.departmentList.children[0];
+    const deleteButton = card.children[1].children[0];
+    globalThis.departmentCard = card;
+    globalThis.departmentDeleteButton = deleteButton;
+  `, context);
+
+  assert.match(vm.runInContext("departmentDeleteButton.className", context), /department-delete/);
+  assert.doesNotMatch(vm.runInContext("departmentDeleteButton.className", context), /danger/);
+  assert.equal(vm.runInContext("departmentDeleteButton.attributes['aria-label']", context), "Delete department Engineering");
+  assert.equal(vm.runInContext("departmentCard.children[1].children.length", context), 1);
+  vm.runInContext("departmentCard.handlers.click({ target: departmentCard })", context);
+  assert.equal(vm.runInContext("elements.departmentEditorPanel.hidden", context), false);
+  assert.equal(vm.runInContext("elements.departmentName.value", context), "Engineering");
+});
+
+test("My OT calendar is expanded by default below the cutoff snapshot", () => {
+  const popupHtml = fs.readFileSync(path.join(__dirname, "..", "popup.html"), "utf8");
+  const snapshotIndex = popupHtml.indexOf('id="hrCutoffDashboardCards"');
+  const calendarIndex = popupHtml.indexOf('class="settings-section hr-schedule-calendar-details"');
+  const requestsIndex = popupHtml.indexOf("<h3>Overtime &amp; Schedule Requests</h3>", calendarIndex);
+  const calendarMarkup = popupHtml.slice(calendarIndex, requestsIndex);
+
+  assert.ok(snapshotIndex >= 0 && calendarIndex > snapshotIndex && requestsIndex > calendarIndex);
+  assert.match(calendarMarkup, /<details class="settings-section hr-schedule-calendar-details" open>/);
+  assert.match(calendarMarkup, /<summary><h3 id="hrScheduleCalendarTitle">OT &amp; Schedule Calendar<\/h3><\/summary>/);
+  assert.doesNotMatch(popupHtml, /hrScheduleCalendarDialog|openHrScheduleCalendarButton/);
+});
+
+test("clicking the selected My OT card again closes its editor panel", () => {
+  const context = createContext();
+  context.Element = Element;
+  vm.runInContext(`
+    globalThis.editorOpened = 0;
+    globalThis.editorClosed = 0;
+    elements.hrScheduleEditorPanel.hidden = true;
+    editHrRecord = (type, id) => {
+      globalThis.editorOpened += 1;
+      elements.hrScheduleEditorPanel.hidden = false;
+      elements.hrScheduleRecordType.value = type;
+      elements.hrScheduleId.value = id;
+    };
+    closeHrScheduleEditor = () => {
+      globalThis.editorClosed += 1;
+      elements.hrScheduleEditorPanel.hidden = true;
+      elements.hrScheduleId.value = "";
+    };
+    const card = document.createElement("article");
+    makeHrScheduleCardClickable(card, "overtime", { id: "ot-a", date: "2026-02-05" });
+    card.handlers.click({ target: card });
+    card.handlers.click({ target: card });
+  `, context);
+
+  assert.equal(vm.runInContext("editorOpened", context), 1);
+  assert.equal(vm.runInContext("editorClosed", context), 1);
+  assert.equal(vm.runInContext("elements.hrScheduleEditorPanel.hidden", context), true);
 });
 
 test("sick dates are collapsed by default and use an accessible compact delete control", () => {
@@ -2470,6 +3005,47 @@ test("client employee management can search names and filter by department", () 
   const html = fs.readFileSync(path.join(__dirname, "..", "popup.html"), "utf8");
   assert.match(html, /id="clientEmployeeSearch" type="search"/);
   assert.match(html, /id="clientEmployeeDepartmentFilter"/);
+});
+
+test("client employee cards group department and position and show separation details only when separated", () => {
+  const context = createContext();
+  vm.runInContext(`
+    database = createEmptyDatabase();
+    database.clientEmployees = [
+      { name: "Jordan Lee", department: "Engineering", position: "Clerk", hiredDate: "2020-01-01" },
+      { name: "Taylor Nguyen", department: "Housekeeping", position: "Associate" },
+    ];
+    database.resignedEmployees = [{
+      employeeName: "Taylor Nguyen",
+      resignedDate: "2026-04-01",
+    }];
+    elements.clientEmployeeExcludeSeparated.checked = false;
+    renderClientEmployeeList();
+    const jordanMain = elements.clientEmployeeList.children[0].children[0];
+    const taylorMain = elements.clientEmployeeList.children[1].children[0];
+    globalThis.workDetails = jordanMain.children.find(
+      (child) => child.className.includes("client-employee-work-details"),
+    );
+    globalThis.jordanSeparationDetails = jordanMain.children.find(
+      (child) => child.className.includes("client-employee-separation-details"),
+    );
+    globalThis.taylorSeparationDetails = taylorMain.children.find(
+      (child) => child.className.includes("client-employee-separation-details"),
+    );
+    elements.clientEmployeeOriginalName.value = "Jordan Lee";
+    renderClientEmployeeList();
+    globalThis.unseparatedEditorSectionHidden = elements.clientEmployeeSeparationSection.hidden;
+    elements.clientEmployeeOriginalName.value = "Taylor Nguyen";
+    renderClientEmployeeList();
+    globalThis.separatedEditorSectionVisible = !elements.clientEmployeeSeparationSection.hidden;
+  `, context);
+
+  assert.match(vm.runInContext("workDetails.textContent", context), /Department: Engineering/);
+  assert.match(vm.runInContext("workDetails.textContent", context), /Position: Clerk/);
+  assert.equal(vm.runInContext("jordanSeparationDetails", context), undefined);
+  assert.match(vm.runInContext("taylorSeparationDetails.textContent", context), /Effective Date: 2026-04-01/);
+  assert.equal(vm.runInContext("unseparatedEditorSectionHidden", context), true);
+  assert.equal(vm.runInContext("separatedEditorSectionVisible", context), true);
 });
 
 test("client employee management edits roster entries but blocks deleting employees used by tasks", async () => {
